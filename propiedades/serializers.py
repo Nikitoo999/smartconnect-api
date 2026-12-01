@@ -1,9 +1,19 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
 
 
-class TerrenoSerializer(serializers.ModelSerializer):
+class PropiedadSerializer(serializers.ModelSerializer):
+    def run_validators(self, value):
+        # Autorizar las FK ya convertidas antes de consultar duplicados.
+        vista = self.context.get("view")
+        if vista is not None:
+            vista.verificar_datos(self.instance, value)
+        super().run_validators(value)
+
+
+class TerrenoSerializer(PropiedadSerializer):
     administrador_nombre = serializers.CharField(
         source="administrador.nombre", read_only=True
     )
@@ -23,8 +33,14 @@ class TerrenoSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id"]
 
+    def validate(self, data):
+        administrador = data.get("administrador", getattr(self.instance, "administrador", None))
+        if administrador is None or not administrador.activo:
+            raise serializers.ValidationError({"administrador": "Se requiere una persona activa."})
+        return data
 
-class ViviendaSerializer(serializers.ModelSerializer):
+
+class ViviendaSerializer(PropiedadSerializer):
     terreno_nombre = serializers.CharField(source="terreno.nombre", read_only=True)
     tipo_display = serializers.CharField(source="get_tipo_display", read_only=True)
 
@@ -54,7 +70,7 @@ class ViviendaSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("El identificador no puede estar vacío.")
         return value
 
-class PuntoAccesoSerializer(serializers.ModelSerializer):
+class PuntoAccesoSerializer(PropiedadSerializer):
     terreno_nombre = serializers.CharField(source="terreno.nombre", read_only=True)
     tipo_display = serializers.CharField(source="get_tipo_display", read_only=True)
 
@@ -84,7 +100,7 @@ class PuntoAccesoSerializer(serializers.ModelSerializer):
         return value
 
 
-class AsignacionViviendaSerializer(serializers.ModelSerializer):
+class AsignacionViviendaSerializer(PropiedadSerializer):
     persona_nombre = serializers.CharField(source="persona.nombre", read_only=True)
     persona_apellido = serializers.CharField(source="persona.apellido", read_only=True)
     vivienda_identificador = serializers.CharField(
@@ -96,6 +112,8 @@ class AsignacionViviendaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AsignacionVivienda
+        # La unicidad condicional se comprueba con los valores efectivos de PATCH.
+        validators = []
         fields = [
             "id",
             "persona",
@@ -121,7 +139,13 @@ class AsignacionViviendaSerializer(serializers.ModelSerializer):
             "tipo_participacion", getattr(instance, "tipo_participacion", None)
         )
 
-        if persona is None or vivienda is None or tipo is None:
+        if not persona.activo:
+            raise serializers.ValidationError({"persona": "La persona debe estar activa."})
+        inicio = data.get("fecha_inicio", getattr(instance, "fecha_inicio", timezone.localdate()))
+        fin = data.get("fecha_fin", getattr(instance, "fecha_fin", None))
+        if fin is not None and fin < inicio:
+            raise serializers.ValidationError({"fecha_fin": "Debe ser igual o posterior al inicio."})
+        if not data.get("activa", getattr(instance, "activa", True)):
             return data
 
         qs = AsignacionVivienda.objects.filter(

@@ -1,0 +1,79 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Modelo implementado" id="actual">
+    <mxGraphModel grid="1" page="1" pageWidth="1600" pageHeight="1100">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="user" value="&lt;b&gt;User · django.contrib.auth&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;username UNIQUE&lt;br&gt;password (hash), last_login&lt;br&gt;first_name, last_name, email&lt;br&gt;is_staff, is_active, is_superuser&lt;br&gt;date_joined" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#dae8fc;">
+          <mxGeometry as="geometry" x="30" y="30" width="270" height="168" />
+        </mxCell>
+        <mxCell id="persona" value="&lt;b&gt;Persona&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;usuario_id FK UNIQUE, NULL&lt;br&gt;identificador UNIQUE&lt;br&gt;nombre, apellido&lt;br&gt;fecha_nacimiento&lt;br&gt;correo, telefono (opcionales)&lt;br&gt;activo, fecha_registro" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#dae8fc;">
+          <mxGeometry as="geometry" x="410" y="30" width="270" height="188" />
+        </mxCell>
+        <mxCell id="rel" value="&lt;b&gt;RelacionPersonal&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;persona_origen_id FK&lt;br&gt;persona_destino_id FK&lt;br&gt;tipo_relacion&lt;br&gt;activa" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#dae8fc;">
+          <mxGeometry as="geometry" x="990" y="30" width="270" height="148" />
+        </mxCell>
+        <mxCell id="terreno" value="&lt;b&gt;Terreno&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;nombre, direccion&lt;br&gt;administrador_id FK, NULL histórico" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#d5e8d4;">
+          <mxGeometry as="geometry" x="35" y="365" width="270" height="108" />
+        </mxCell>
+        <mxCell id="vivienda" value="&lt;b&gt;Vivienda&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;terreno_id FK&lt;br&gt;tipo, identificador&lt;br&gt;descripcion" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#d5e8d4;">
+          <mxGeometry as="geometry" x="425" y="575" width="270" height="128" />
+        </mxCell>
+        <mxCell id="acceso" value="&lt;b&gt;PuntoAcceso&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;terreno_id FK&lt;br&gt;nombre, tipo, activo" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#d5e8d4;">
+          <mxGeometry as="geometry" x="30" y="770" width="270" height="108" />
+        </mxCell>
+        <mxCell id="asig" value="&lt;b&gt;AsignacionVivienda&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;persona_id FK&lt;br&gt;vivienda_id FK&lt;br&gt;tipo_participacion&lt;br&gt;fecha_inicio, fecha_fin (opcional)&lt;br&gt;activa" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#fff2cc;">
+          <mxGeometry as="geometry" x="990" y="400" width="270" height="168" />
+        </mxCell>
+        <mxCell id="user-persona-cuenta" value="cuenta · 0..1 User ↔ 0..1 Persona" edge="1" source="user" target="persona" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=none;html=1;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="persona-rel-origen" value="origen · 1 Persona ↔ 0..* relaciones" edge="1" source="persona" target="rel" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=none;html=1;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="820" y="74" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="persona-rel-destino" value="destino · 1 Persona ↔ 0..* relaciones" edge="1" source="persona" target="rel" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=none;html=1;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="760" y="215" />
+              <mxPoint x="955" y="215" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="persona-terreno-administrador" value="administrador · 0..1 Persona ↔ 0..* terrenos" edge="1" source="persona" target="terreno" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=none;html=1;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="terreno-vivienda-contiene" value="contiene · 1 terreno ↔ 0..* viviendas" edge="1" source="terreno" target="vivienda" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=none;html=1;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="terreno-acceso-ubicación" value="ubicación · 1 terreno ↔ 0..* puntos" edge="1" source="terreno" target="acceso" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=none;html=1;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="persona-asig-participante" value="participante · 1 persona ↔ 0..* asignaciones" edge="1" source="persona" target="asig" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=none;html=1;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="vivienda-asig-participación" value="participación · 1 vivienda ↔ 0..* asignaciones" edge="1" source="vivienda" target="asig" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=none;html=1;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Alcance futuro" id="futuro">
+    <mxGraphModel grid="1" page="1" pageWidth="1600" pageHeight="1100">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="f1" value="&lt;b&gt;AsignacionTerreno · pendiente&lt;/b&gt;&lt;hr&gt;Vínculo Persona–Terreno&lt;br&gt;Requiere coordinación del equipo." vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#f5f5f5;">
+          <mxGeometry as="geometry" x="60" y="90" width="270" height="88" />
+        </mxCell>
+        <mxCell id="f2" value="&lt;b&gt;Avances posteriores&lt;/b&gt;&lt;hr&gt;RFID y credenciales&lt;br&gt;Visitas e historial de acceso&lt;br&gt;Apertura física e integración IoT" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#f5f5f5;">
+          <mxGeometry as="geometry" x="430" y="90" width="270" height="108" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

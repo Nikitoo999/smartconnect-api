@@ -1,123 +1,108 @@
+from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from rest_framework import status, viewsets
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from .models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
+from .permissions import (
+    PermisoAsignacionVivienda, PermisoPuntoAcceso, PermisoTerreno, PermisoVivienda,
+    obtener_persona,
+)
 from .serializers import (
-    AsignacionViviendaSerializer,
-    PuntoAccesoSerializer,
-    TerrenoSerializer,
-    ViviendaSerializer,
+    AsignacionViviendaSerializer, PuntoAccesoSerializer, TerrenoSerializer, ViviendaSerializer,
 )
 
 
-class ViviendaViewSet(viewsets.ModelViewSet):
+class PropiedadViewSet(viewsets.ModelViewSet):
+    authentication_classes = [JWTAuthentication]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.action != "list":
+            # DRF busca primero por PK y después verifica el permiso del objeto.
+            return qs
+        if not self.request.user.is_superuser:
+            alcance = self.politica().visibles(obtener_persona(self.request.user))
+            qs = qs.filter(pk__in=alcance)
+        for campo in self.filtros:
+            valor = self.request.query_params.get(campo)
+            if valor is None or valor == "":
+                continue
+            if campo in ("activo", "activa"):
+                if valor.lower() not in ("true", "false"):
+                    raise ValidationError({campo: "Indique true o false."})
+                valor = valor.lower() == "true"
+            elif qs.model._meta.get_field(campo).is_relation:
+                try:
+                    valor = int(valor)
+                except ValueError:
+                    raise ValidationError({campo: "Indique un identificador entero."})
+            qs = qs.filter(**{campo: valor})
+        return qs
+
+    def verificar_datos(self, instancia, datos):
+        usuario = self.request.user
+        if not usuario.is_superuser and not self.politica().permite_datos(
+            obtener_persona(usuario), instancia, datos
+        ):
+            raise PermissionDenied("No tienes permisos para estos cambios.")
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
+    def perform_create(self, serializer):
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError as exc:
+            raise ValidationError("Los datos entran en conflicto con un registro existente.") from exc
+
+    perform_update = perform_create
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response({"detail": "No se puede eliminar: tiene relaciones asociadas."},
+                            status=status.HTTP_409_CONFLICT)
+
+
+class ViviendaViewSet(PropiedadViewSet):
     queryset = Vivienda.objects.select_related("terreno").all()
     serializer_class = ViviendaSerializer
-    permission_classes = [IsAuthenticated]
+    politica = PermisoVivienda
+    permission_classes = [IsAuthenticated, politica]
+    filtros = ("terreno", "tipo")
 
-    def get_queryset(self):
-        # Filtros opcionales: /api/viviendas/?terreno=1&tipo=casa
-        qs = super().get_queryset()
-        terreno = self.request.query_params.get("terreno")
-        tipo = self.request.query_params.get("tipo")
-        if terreno:
-            qs = qs.filter(terreno_id=terreno)
-        if tipo:
-            qs = qs.filter(tipo=tipo)
-        return qs
 
-    def destroy(self, request, *args, **kwargs):
-        # Cuando existan asignaciones Persona-Vivienda con on_delete=PROTECT,
-        # esto devuelve 409 en vez de un error 500.
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
-            return Response(
-                {"detail": "No se puede eliminar: la vivienda tiene relaciones asociadas."},
-                status=status.HTTP_409_CONFLICT,
-            )
-
-class PuntoAccesoViewSet(viewsets.ModelViewSet):
+class PuntoAccesoViewSet(PropiedadViewSet):
     queryset = PuntoAcceso.objects.select_related("terreno").all()
     serializer_class = PuntoAccesoSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        # Filtros opcionales: /api/puntos-acceso/?terreno=1&tipo=porton&activo=true
-        qs = super().get_queryset()
-        terreno = self.request.query_params.get("terreno")
-        tipo = self.request.query_params.get("tipo")
-        activo = self.request.query_params.get("activo")
-        if terreno:
-            qs = qs.filter(terreno_id=terreno)
-        if tipo:
-            qs = qs.filter(tipo=tipo)
-        if activo is not None:
-            qs = qs.filter(activo=activo.lower() == "true")
-        return qs
-
-    def destroy(self, request, *args, **kwargs):
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
-            return Response(
-                {"detail": "No se puede eliminar: el punto de acceso tiene relaciones asociadas."},
-                status=status.HTTP_409_CONFLICT,
-            )
+    politica = PermisoPuntoAcceso
+    permission_classes = [IsAuthenticated, politica]
+    filtros = ("terreno", "tipo", "activo")
 
 
-class TerrenoViewSet(viewsets.ModelViewSet):
+class TerrenoViewSet(PropiedadViewSet):
     queryset = Terreno.objects.select_related("administrador").all()
     serializer_class = TerrenoSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        # Filtro opcional: /api/terrenos/?administrador=1
-        qs = super().get_queryset()
-        administrador = self.request.query_params.get("administrador")
-        if administrador:
-            qs = qs.filter(administrador_id=administrador)
-        return qs
-
-    def destroy(self, request, *args, **kwargs):
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
-            return Response(
-                {"detail": "No se puede eliminar: el terreno tiene relaciones asociadas."},
-                status=status.HTTP_409_CONFLICT,
-            )
+    politica = PermisoTerreno
+    permission_classes = [IsAuthenticated, politica]
+    filtros = ("administrador",)
 
 
-class AsignacionViviendaViewSet(viewsets.ModelViewSet):
+class AsignacionViviendaViewSet(PropiedadViewSet):
     queryset = AsignacionVivienda.objects.select_related("persona", "vivienda").all()
     serializer_class = AsignacionViviendaSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        # Filtros opcionales: /api/asignaciones-viviendas/?persona=1&vivienda=2&tipo_participacion=arrendatario&activa=true
-        qs = super().get_queryset()
-        persona = self.request.query_params.get("persona")
-        vivienda = self.request.query_params.get("vivienda")
-        tipo = self.request.query_params.get("tipo_participacion")
-        activa = self.request.query_params.get("activa")
-        if persona:
-            qs = qs.filter(persona_id=persona)
-        if vivienda:
-            qs = qs.filter(vivienda_id=vivienda)
-        if tipo:
-            qs = qs.filter(tipo_participacion=tipo)
-        if activa is not None:
-            qs = qs.filter(activa=activa.lower() == "true")
-        return qs
-
-    def destroy(self, request, *args, **kwargs):
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
-            return Response(
-                {"detail": "No se puede eliminar: la asignación tiene relaciones asociadas."},
-                status=status.HTTP_409_CONFLICT,
-            )
+    politica = PermisoAsignacionVivienda
+    permission_classes = [IsAuthenticated, politica]
+    filtros = ("persona", "vivienda", "tipo_participacion", "activa")

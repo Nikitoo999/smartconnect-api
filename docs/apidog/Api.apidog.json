@@ -1559,7 +1559,7 @@
               "examples": [
                 {
                   "mediaType": "application/json",
-                  "value": "{\r\n  \"username\": \"superuser\",\r\n  \"password\": \"Admin123@\"\r\n}"
+                  "value": "{\r\n  \"username\": \"{{username}}\",\r\n  \"password\": \"{{password}}\"\r\n}"
                 }
               ],
               "oasExtensions": ""
