@@ -1,6 +1,6 @@
 # SmartConnect API
 
-API REST académica de Programación Back End (TI3041), INACAP. El segundo avance integra Personas y Propiedades en `feature/permisos-propiedades`, a partir de `origin/main` en `905c1c0`. La operación principal es asignar una persona a una vivienda con un tipo de participación y un período de vigencia.
+API REST académica de Programación Back End (TI3041), INACAP. Clase 4 incorpora autorizaciones por punto, registro de intentos e historial sobre los CRUD y asignaciones del segundo avance. [Evidencias de Clase 4](docs/CLASE4_EVIDENCIAS.md) · [DER editable v4](docs/DER_SmartConnect_v4.drawio).
 
 ## Instalación reproducible en PowerShell
 
@@ -32,6 +32,77 @@ python manage.py runserver
 ```
 
 La API local escucha en `http://127.0.0.1:8000/`. Mantener la misma ruta de SQLite para retomar los datos de la demostración. Sin la variable se utiliza `db.sqlite3` del proyecto.
+
+## Demostración de Clase 4 en PowerShell
+
+Completar la instalación anterior y activar el entorno virtual. Desde la raíz del repositorio, en una consola disponible, crear una base nueva para la demostración. Para retomar esa misma base en otra consola, asignar a la variable la ruta que imprime el primer comando de consulta.
+
+```powershell
+$env:SMARTCONNECT_SQLITE_PATH = Join-Path $env:TEMP ("smartconnect-clase4-" + [guid]::NewGuid() + ".sqlite3")
+$env:SMARTCONNECT_SQLITE_PATH
+python manage.py migrate
+$claveDemo = Read-Host "Clave ficticia exclusiva de esta demostración" -AsSecureString
+$env:SMARTCONNECT_DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $claveDemo).Password
+python manage.py seed_demo
+Remove-Item Env:SMARTCONNECT_DEMO_PASSWORD
+python manage.py seed_demo
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test
+python manage.py runserver
+```
+
+Las ocho cuentas usan la clave elegida en la primera carga. Django guarda su hash con `set_password()`. Para cambiar una clave después, usar `python manage.py changepassword sc4_residente`. El comando imprime los IDs reales de los tres puntos de prueba y de la persona residente.
+
+| Usuario local | Escenario |
+| --- | --- |
+| `sc4_residente` | Residente de A con autorización vigente en la entrada 001 y sin autorización en la lateral 003 |
+| `sc4_residente_sin` | Residente de A con autorización vencida en 001 e inactiva en 003 |
+| `sc4_trabajador` | Trabajador con permiso vigente en 001 y sin asignación de vivienda |
+| `sc4_admin_a`, `sc4_admin_b` | Administran las parcelas impares y pares, respectivamente |
+| `sc4_propietario` | Propietario administrador de Casa 001 |
+| `sc4_sin_permiso` | Persona vinculada sin autorizaciones |
+| `sc4_sin_persona` | Cuenta válida sin persona vinculada |
+
+### Registrar un intento
+
+Obtener el JWT con `POST /api/token/` y las credenciales locales. Enviar `Authorization: Bearer {{token}}` y `Content-Type: application/json` a `POST /api/intentos-acceso/`. El único campo de entrada es el identificador del punto. Ejemplo para una base donde la entrada principal tiene ID 1.
+
+```json
+{"acceso": 1}
+```
+
+La respuesta contiene el registro persistido. Ejemplo de la comprobación local con el residente.
+
+```json
+{"id":26,"persona":3,"acceso":1,"terreno":1,"fecha":"2026-12-03T01:20:22.455004Z","resultado":"permitido","motivo":"Autorización vigente"}
+```
+
+El JWT identifica la cuenta. La API obtiene su Persona activa, verifica el estado del punto y busca una autorización activa para ese par persona–punto. Ambos extremos del período son inclusivos en UTC. Un fin vacío permite vigencia indefinida. Solo puede haber una autorización marcada activa por par. Para renovarla se puede ajustar su período o desactivar la anterior. Las autorizaciones se gestionan desde Django Admin con los permisos de modelo correspondientes.
+
+| HTTP | Significado |
+| --- | --- |
+| 201 | Intento guardado. Leer `resultado` para conocer la decisión simulada |
+| 400 | JSON, campos o filtros inválidos |
+| 401 | JWT ausente, vencido o inválido |
+| 403 | Se requiere una Persona activa para registrar el intento o para la consulta ordinaria |
+| 404 | Punto inexistente, página inexistente o ruta de detalle de intento inexistente |
+| 405 | Método de modificación o eliminación sobre la colección |
+
+### Consultar el historial
+
+`GET /api/intentos-acceso/` devuelve los intentos de todos los terrenos que la persona administra. Para quienes no administran terrenos, devuelve los intentos propios. El propietario administrador de vivienda conserva el alcance personal. Conforme a la convención del proyecto, el superusuario puede leer el historial global incluso sin Persona. Para registrar un intento se le aplican los mismos requisitos de identidad y autorización física que a cualquier cuenta.
+
+| Parámetro | Valores |
+| --- | --- |
+| `persona`, `acceso` | ID entero positivo |
+| `resultado` | `permitido` o `denegado` |
+| `fecha_desde`, `fecha_hasta` | Día UTC inclusivo en formato AAAA-MM-DD |
+| `page` | Página, comenzando en 1 |
+
+Ejemplo combinado: `GET /api/intentos-acceso/?resultado=denegado&acceso=1&fecha_desde=2026-12-01&page=1`. Los filtros se intersectan con el alcance. Una búsqueda ajena devuelve 200 con `count: 0` y `results: []`. Cada página contiene hasta diez registros, del más reciente al más antiguo y con ID descendente en empates. `count` es el total filtrado. Seguir `next` y `previous` conserva la consulta. Esta paginación es exclusiva del historial.
+
+Para la presentación, importar la colección de Clase 4 en Apidog como Postman Collection v2.1 y completar el entorno privado según la [secuencia de pruebas manuales](docs/apidog/PRUEBAS.md).
 
 ## SQLite existente y reconciliación pendiente
 
@@ -104,4 +175,4 @@ Los `APITestCase` crean sus datos en la base de pruebas de Django. Las solicitud
 
 ## Distribución de responsabilidades y pendientes
 
-Personas aporta personas, relaciones, JWT, permisos, documentación y pruebas de seguridad. Propiedades aporta terrenos, viviendas, puntos de acceso, asignaciones y migraciones. Ambos integrantes revisan la integración y los datos de prueba. Quedan pendientes de coordinación `AsignacionTerreno`, la reconciliación del SQLite histórico y cualquier regla de propietario único o participación única. RFID, credenciales de dispositivos, visitas, historial de acceso y apertura física quedan para avances posteriores.
+Personas aporta personas, relaciones, JWT, permisos, documentación y pruebas de seguridad. Propiedades aporta terrenos, viviendas, puntos de acceso, asignaciones y migraciones. Accesos registra la decisión simulada y conserva su historial. Ambos integrantes revisan la integración y los datos de prueba. Quedan pendientes de coordinación `AsignacionTerreno`, la reconciliación del SQLite histórico y cualquier regla de propietario único o participación única. RFID, credenciales de dispositivos, visitas y apertura física quedan para avances posteriores.

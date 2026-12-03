@@ -1,0 +1,661 @@
+{
+  "info": {
+    "name": "SmartConnect · Unidad 3 Clase 4",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "persona",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "acceso_a",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "acceso_b",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "acceso_lateral",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "fecha_desde",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "fecha_hasta",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Obtener JWT",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/token/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "token",
+            ""
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Residente · entrada principal",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"acceso\": {{acceso_a}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Residente · entrada lateral",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"acceso\": {{acceso_lateral}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Trabajador · sin vivienda",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"acceso\": {{acceso_a}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Intento sin token",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"acceso\": {{acceso_a}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Historial personal",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "Historial administrativo",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "Filtrar persona",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/?persona={{persona}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ],
+          "query": [
+            {
+              "key": "persona",
+              "value": "{{persona}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Filtrar acceso",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/?acceso={{acceso_a}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ],
+          "query": [
+            {
+              "key": "acceso",
+              "value": "{{acceso_a}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Filtrar resultado",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/?resultado=denegado",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ],
+          "query": [
+            {
+              "key": "resultado",
+              "value": "denegado"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Filtrar fechas",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/?fecha_desde={{fecha_desde}}&fecha_hasta={{fecha_hasta}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ],
+          "query": [
+            {
+              "key": "fecha_desde",
+              "value": "{{fecha_desde}}"
+            },
+            {
+              "key": "fecha_hasta",
+              "value": "{{fecha_hasta}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Combinar filtros",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/?persona={{persona}}&acceso={{acceso_a}}&resultado=permitido&fecha_desde={{fecha_desde}}&fecha_hasta={{fecha_hasta}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ],
+          "query": [
+            {
+              "key": "persona",
+              "value": "{{persona}}"
+            },
+            {
+              "key": "acceso",
+              "value": "{{acceso_a}}"
+            },
+            {
+              "key": "resultado",
+              "value": "permitido"
+            },
+            {
+              "key": "fecha_desde",
+              "value": "{{fecha_desde}}"
+            },
+            {
+              "key": "fecha_hasta",
+              "value": "{{fecha_hasta}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Página 1",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/?acceso={{acceso_a}}&page=1",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ],
+          "query": [
+            {
+              "key": "acceso",
+              "value": "{{acceso_a}}"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Página 2",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/?acceso={{acceso_a}}&page=2",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ],
+          "query": [
+            {
+              "key": "acceso",
+              "value": "{{acceso_a}}"
+            },
+            {
+              "key": "page",
+              "value": "2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Terreno B fuera del alcance de A",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/?acceso={{acceso_b}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ],
+          "query": [
+            {
+              "key": "acceso",
+              "value": "{{acceso_b}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Historial protegido · PUT",
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "Historial protegido · PATCH",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "Historial protegido · DELETE",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/intentos-acceso/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "intentos-acceso",
+            ""
+          ]
+        }
+      }
+    }
+  ]
+}
