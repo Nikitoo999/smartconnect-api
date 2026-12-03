@@ -1,0 +1,1916 @@
+{
+  "apidogProject": "1.0.0",
+  "$schema": {
+    "app": "apidog",
+    "type": "project",
+    "version": "1.2.0"
+  },
+  "info": {
+    "name": "SmartConnect API",
+    "description": "",
+    "mockRule": {
+      "rules": [],
+      "enableSystemRule": true
+    }
+  },
+  "projectSetting": {
+    "id": "1419615",
+    "auth": {},
+    "securityScheme": {},
+    "gateway": [],
+    "language": "en-US",
+    "apiStatuses": [
+      "developing",
+      "testing",
+      "released",
+      "deprecated"
+    ],
+    "mockSettings": {},
+    "preProcessors": [],
+    "postProcessors": [],
+    "advancedSettings": {
+      "allowAutomationWriteAutomationCreatedSprintBranch": true,
+      "enableJsonc": false,
+      "enableBigint": false,
+      "responseValidate": true,
+      "enableTestScenarioSetting": false,
+      "enableYAPICompatScript": false,
+      "isDefaultUrlEncoding": 3,
+      "publishedDocUrlRules": {
+        "defaultRule": "SLUGIFY_WITH_RESOURCE_KEY",
+        "resourceKeyStandard": "NEW",
+        "enableHierarchicalSlug": false
+      }
+    },
+    "initialDisabledMockIds": [],
+    "servers": [
+      {
+        "id": "default",
+        "name": "Default Server",
+        "moduleId": 1532024
+      }
+    ],
+    "cloudMock": {
+      "enable": false,
+      "security": "free",
+      "tokenKey": "apidogToken",
+      "isCreatedAutomaticallyByDefaultConfigFromAdmin": true
+    }
+  },
+  "apiCollection": [],
+  "socketCollection": [],
+  "docCollection": [],
+  "webSocketCollection": [],
+  "socketIOCollection": [],
+  "mcpClientCollection": [],
+  "responseCollection": [
+    {
+      "_databaseId": 1862080,
+      "updatedAt": "2026-11-24T21:21:01.000Z",
+      "id": 1862080,
+      "name": "Root",
+      "type": "root",
+      "children": [],
+      "moduleId": 1532024,
+      "parentId": 0,
+      "ordering": [],
+      "items": []
+    }
+  ],
+  "schemaCollection": [
+    {
+      "id": 3942552,
+      "name": "Root",
+      "visibility": "SHARED",
+      "moduleId": 1532024,
+      "items": [],
+      "ordering": []
+    }
+  ],
+  "securitySchemeCollection": [
+    {
+      "id": 2630217,
+      "moduleId": 1532024,
+      "name": "Root",
+      "items": [],
+      "ordering": []
+    }
+  ],
+  "oasComponentCollection": [],
+  "requestCollection": [
+    {
+      "name": "Root",
+      "children": [],
+      "items": [
+        {
+          "id": 762345,
+          "name": "POST - Crear Padre",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "identificador": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "apellido": {
+                  "type": "string"
+                },
+                "fecha_nacimiento": {
+                  "type": "string"
+                },
+                "correo": {
+                  "type": "string"
+                },
+                "telefono": {
+                  "type": "string"
+                },
+                "activo": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "identificador",
+                "nombre",
+                "apellido",
+                "fecha_nacimiento",
+                "correo",
+                "telefono",
+                "activo"
+              ]
+            },
+            "example": "{\r\n    \"identificador\": \"PER001\",\r\n    \"nombre\": \"Carlos\",\r\n    \"apellido\": \"Gonzalez\",\r\n    \"fecha_nacimiento\": \"1985-04-15\",\r\n    \"correo\": \"carlos@example.com\",\r\n    \"telefono\": \"+56900000001\",\r\n    \"activo\": true\r\n}",
+            "data": "{\r\n    \"identificador\": \"PER001\",\r\n    \"nombre\": \"Carlos\",\r\n    \"apellido\": \"Gonzalez\",\r\n    \"fecha_nacimiento\": \"1985-04-15\",\r\n    \"correo\": \"carlos@example.com\",\r\n    \"telefono\": \"+56900000001\",\r\n    \"activo\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:23:09.000Z",
+          "updatedAt": "2026-11-24T21:23:09.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762346,
+          "name": "POST - Crear madre",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "identificador": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "apellido": {
+                  "type": "string"
+                },
+                "fecha_nacimiento": {
+                  "type": "string"
+                },
+                "correo": {
+                  "type": "string"
+                },
+                "telefono": {
+                  "type": "string"
+                },
+                "activo": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "identificador",
+                "nombre",
+                "apellido",
+                "fecha_nacimiento",
+                "correo",
+                "telefono",
+                "activo"
+              ]
+            },
+            "example": "{\r\n    \"identificador\": \"PER002\",\r\n    \"nombre\": \"Maria\",\r\n    \"apellido\": \"Muñoz\",\r\n    \"fecha_nacimiento\": \"1988-08-20\",\r\n    \"correo\": \"maria@example.com\",\r\n    \"telefono\": \"+56900000002\",\r\n    \"activo\": true\r\n}",
+            "data": "{\r\n    \"identificador\": \"PER002\",\r\n    \"nombre\": \"Maria\",\r\n    \"apellido\": \"Muñoz\",\r\n    \"fecha_nacimiento\": \"1988-08-20\",\r\n    \"correo\": \"maria@example.com\",\r\n    \"telefono\": \"+56900000002\",\r\n    \"activo\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:23:47.000Z",
+          "updatedAt": "2026-11-24T21:23:47.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762347,
+          "name": "POST - Crear hijo",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "identificador": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "apellido": {
+                  "type": "string"
+                },
+                "fecha_nacimiento": {
+                  "type": "string"
+                },
+                "correo": {
+                  "type": "null"
+                },
+                "telefono": {
+                  "type": "null"
+                },
+                "activo": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "identificador",
+                "nombre",
+                "apellido",
+                "fecha_nacimiento",
+                "correo",
+                "telefono",
+                "activo"
+              ]
+            },
+            "example": "{\r\n    \"identificador\": \"PER003\",\r\n    \"nombre\": \"Martin\",\r\n    \"apellido\": \"Gonzalez Muñoz\",\r\n    \"fecha_nacimiento\": \"2015-06-12\",\r\n    \"correo\": null,\r\n    \"telefono\": null,\r\n    \"activo\": true\r\n}",
+            "data": "{\r\n    \"identificador\": \"PER003\",\r\n    \"nombre\": \"Martin\",\r\n    \"apellido\": \"Gonzalez Muñoz\",\r\n    \"fecha_nacimiento\": \"2015-06-12\",\r\n    \"correo\": null,\r\n    \"telefono\": null,\r\n    \"activo\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:24:32.000Z",
+          "updatedAt": "2026-11-24T21:24:32.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762348,
+          "name": "POST - Crear hija",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "identificador": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "apellido": {
+                  "type": "string"
+                },
+                "fecha_nacimiento": {
+                  "type": "string"
+                },
+                "correo": {
+                  "type": "null"
+                },
+                "telefono": {
+                  "type": "null"
+                },
+                "activo": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "identificador",
+                "nombre",
+                "apellido",
+                "fecha_nacimiento",
+                "correo",
+                "telefono",
+                "activo"
+              ]
+            },
+            "example": "{\r\n    \"identificador\": \"PER004\",\r\n    \"nombre\": \"Sofia\",\r\n    \"apellido\": \"Gonzalez Muñoz\",\r\n    \"fecha_nacimiento\": \"2019-09-25\",\r\n    \"correo\": null,\r\n    \"telefono\": null,\r\n    \"activo\": true\r\n}",
+            "data": "{\r\n    \"identificador\": \"PER004\",\r\n    \"nombre\": \"Sofia\",\r\n    \"apellido\": \"Gonzalez Muñoz\",\r\n    \"fecha_nacimiento\": \"2019-09-25\",\r\n    \"correo\": null,\r\n    \"telefono\": null,\r\n    \"activo\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:25:12.000Z",
+          "updatedAt": "2026-11-24T21:25:12.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762349,
+          "name": "GET - Listar personas",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:25:50.000Z",
+          "updatedAt": "2026-11-24T21:25:50.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762350,
+          "name": "Carlos es padre de Martín",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/relaciones-personales/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "persona_origen": {
+                  "type": "integer"
+                },
+                "persona_destino": {
+                  "type": "integer"
+                },
+                "tipo_relacion": {
+                  "type": "string"
+                },
+                "activa": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "persona_origen",
+                "persona_destino",
+                "tipo_relacion",
+                "activa"
+              ]
+            },
+            "example": "{\r\n    \"persona_origen\": 1,\r\n    \"persona_destino\": 3,\r\n    \"tipo_relacion\": \"PADRE\",\r\n    \"activa\": true\r\n}",
+            "data": "{\r\n    \"persona_origen\": 1,\r\n    \"persona_destino\": 3,\r\n    \"tipo_relacion\": \"PADRE\",\r\n    \"activa\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:27:18.000Z",
+          "updatedAt": "2026-11-24T21:27:18.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762351,
+          "name": "Carlos es padre de Sofía",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/relaciones-personales/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "persona_origen": {
+                  "type": "integer"
+                },
+                "persona_destino": {
+                  "type": "integer"
+                },
+                "tipo_relacion": {
+                  "type": "string"
+                },
+                "activa": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "persona_origen",
+                "persona_destino",
+                "tipo_relacion",
+                "activa"
+              ]
+            },
+            "example": "{\r\n    \"persona_origen\": 1,\r\n    \"persona_destino\": 4,\r\n    \"tipo_relacion\": \"PADRE\",\r\n    \"activa\": true\r\n}",
+            "data": "{\r\n    \"persona_origen\": 1,\r\n    \"persona_destino\": 4,\r\n    \"tipo_relacion\": \"PADRE\",\r\n    \"activa\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:28:07.000Z",
+          "updatedAt": "2026-11-24T21:28:07.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762353,
+          "name": "María es madre de Martín",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/relaciones-personales/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "persona_origen": {
+                  "type": "integer"
+                },
+                "persona_destino": {
+                  "type": "integer"
+                },
+                "tipo_relacion": {
+                  "type": "string"
+                },
+                "activa": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "persona_origen",
+                "persona_destino",
+                "tipo_relacion",
+                "activa"
+              ]
+            },
+            "example": "{\r\n    \"persona_origen\": 2,\r\n    \"persona_destino\": 3,\r\n    \"tipo_relacion\": \"MADRE\",\r\n    \"activa\": true\r\n}",
+            "data": "{\r\n    \"persona_origen\": 2,\r\n    \"persona_destino\": 3,\r\n    \"tipo_relacion\": \"MADRE\",\r\n    \"activa\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:28:39.000Z",
+          "updatedAt": "2026-11-24T21:28:39.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762354,
+          "name": "María es madre de Sofía",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/relaciones-personales/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "persona_origen": {
+                  "type": "integer"
+                },
+                "persona_destino": {
+                  "type": "integer"
+                },
+                "tipo_relacion": {
+                  "type": "string"
+                },
+                "activa": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "persona_origen",
+                "persona_destino",
+                "tipo_relacion",
+                "activa"
+              ]
+            },
+            "example": "{\r\n    \"persona_origen\": 2,\r\n    \"persona_destino\": 4,\r\n    \"tipo_relacion\": \"MADRE\",\r\n    \"activa\": true\r\n}",
+            "data": "{\r\n    \"persona_origen\": 2,\r\n    \"persona_destino\": 4,\r\n    \"tipo_relacion\": \"MADRE\",\r\n    \"activa\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:29:35.000Z",
+          "updatedAt": "2026-11-24T21:29:35.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762355,
+          "name": "María es madre de Sofía",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/relaciones-personales/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "persona_origen": {
+                  "type": "integer"
+                },
+                "persona_destino": {
+                  "type": "integer"
+                },
+                "tipo_relacion": {
+                  "type": "string"
+                },
+                "activa": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "persona_origen",
+                "persona_destino",
+                "tipo_relacion",
+                "activa"
+              ]
+            },
+            "example": "{\r\n    \"persona_origen\": 2,\r\n    \"persona_destino\": 4,\r\n    \"tipo_relacion\": \"MADRE\",\r\n    \"activa\": true\r\n}",
+            "data": "{\r\n    \"persona_origen\": 2,\r\n    \"persona_destino\": 4,\r\n    \"tipo_relacion\": \"MADRE\",\r\n    \"activa\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:29:49.000Z",
+          "updatedAt": "2026-11-24T21:29:49.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762356,
+          "name": "Carlos es pareja de María",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/relaciones-personales/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "persona_origen": {
+                  "type": "integer"
+                },
+                "persona_destino": {
+                  "type": "integer"
+                },
+                "tipo_relacion": {
+                  "type": "string"
+                },
+                "activa": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "persona_origen",
+                "persona_destino",
+                "tipo_relacion",
+                "activa"
+              ]
+            },
+            "example": "{\r\n    \"persona_origen\": 1,\r\n    \"persona_destino\": 2,\r\n    \"tipo_relacion\": \"PAREJA\",\r\n    \"activa\": true\r\n}",
+            "data": "{\r\n    \"persona_origen\": 1,\r\n    \"persona_destino\": 2,\r\n    \"tipo_relacion\": \"PAREJA\",\r\n    \"activa\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:30:30.000Z",
+          "updatedAt": "2026-11-24T21:30:30.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762357,
+          "name": "GET - Listar relaciones personales",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/relaciones-personales/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:31:29.000Z",
+          "updatedAt": "2026-11-24T21:31:29.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762358,
+          "name": "GET - Consultar persona por ID",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/1/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:32:02.000Z",
+          "updatedAt": "2026-11-24T21:32:02.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762359,
+          "name": "PUT - Actualizar persona",
+          "method": "put",
+          "path": "http://127.0.0.1:8000/api/personas/1/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "identificador": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "apellido": {
+                  "type": "string"
+                },
+                "fecha_nacimiento": {
+                  "type": "string"
+                },
+                "correo": {
+                  "type": "string"
+                },
+                "telefono": {
+                  "type": "string"
+                },
+                "activo": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "identificador",
+                "nombre",
+                "apellido",
+                "fecha_nacimiento",
+                "correo",
+                "telefono",
+                "activo"
+              ]
+            },
+            "example": "{\r\n    \"identificador\": \"PER001\",\r\n    \"nombre\": \"Carlos Alberto\",\r\n    \"apellido\": \"Gonzalez\",\r\n    \"fecha_nacimiento\": \"1985-04-15\",\r\n    \"correo\": \"carlos.alberto@example.com\",\r\n    \"telefono\": \"+56900000011\",\r\n    \"activo\": true\r\n}",
+            "data": "{\r\n    \"identificador\": \"PER001\",\r\n    \"nombre\": \"Carlos Alberto\",\r\n    \"apellido\": \"Gonzalez\",\r\n    \"fecha_nacimiento\": \"1985-04-15\",\r\n    \"correo\": \"carlos.alberto@example.com\",\r\n    \"telefono\": \"+56900000011\",\r\n    \"activo\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:33:28.000Z",
+          "updatedAt": "2026-11-24T21:33:28.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762360,
+          "name": "PATCH - Actualizar telefono",
+          "method": "patch",
+          "path": "http://127.0.0.1:8000/api/personas/2/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "telefono": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "telefono"
+              ]
+            },
+            "example": "{\r\n    \"telefono\": \"+56900000022\"\r\n}",
+            "data": "{\r\n    \"telefono\": \"+56900000022\"\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:34:15.000Z",
+          "updatedAt": "2026-11-24T21:34:15.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762361,
+          "name": "DELETE - Eliminacion protegida",
+          "method": "delete",
+          "path": "http://127.0.0.1:8000/api/personas/1/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:35:17.000Z",
+          "updatedAt": "2026-11-24T21:35:17.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762362,
+          "name": "POST - Crear persona temporal",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "identificador": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "apellido": {
+                  "type": "string"
+                },
+                "fecha_nacimiento": {
+                  "type": "string"
+                },
+                "correo": {
+                  "type": "string"
+                },
+                "telefono": {
+                  "type": "null"
+                },
+                "activo": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "identificador",
+                "nombre",
+                "apellido",
+                "fecha_nacimiento",
+                "correo",
+                "telefono",
+                "activo"
+              ]
+            },
+            "example": "{\r\n    \"identificador\": \"PER005\",\r\n    \"nombre\": \"Pedro\",\r\n    \"apellido\": \"Ramirez\",\r\n    \"fecha_nacimiento\": \"1995-03-10\",\r\n    \"correo\": \"pedro@example.com\",\r\n    \"telefono\": null,\r\n    \"activo\": true\r\n}",
+            "data": "{\r\n    \"identificador\": \"PER005\",\r\n    \"nombre\": \"Pedro\",\r\n    \"apellido\": \"Ramirez\",\r\n    \"fecha_nacimiento\": \"1995-03-10\",\r\n    \"correo\": \"pedro@example.com\",\r\n    \"telefono\": null,\r\n    \"activo\": true\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:36:37.000Z",
+          "updatedAt": "2026-11-24T21:36:37.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762363,
+          "name": "GET - Verificar eliminacion",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/5/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-24T21:37:36.000Z",
+          "updatedAt": "2026-11-24T21:37:36.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762958,
+          "name": "POST - Login JWT Carlos",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/token/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string"
+                },
+                "password": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "username",
+                "password"
+              ]
+            },
+            "example": "{\r\n    \"username\": \"{{username}}\",\r\n    \"password\": \"{{password}}\"\r\n}",
+            "data": "{\r\n    \"username\": \"{{username}}\",\r\n    \"password\": \"{{password}}\"\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:17:14.000Z",
+          "updatedAt": "2026-11-26T13:17:14.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762960,
+          "name": "GET - Personas con JWT",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {
+            "type": "noauth",
+            "noauth": {}
+          },
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:22:01.000Z",
+          "updatedAt": "2026-11-26T13:22:01.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762962,
+          "name": "POST - Renovar token JWT",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/token/refresh/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "refresh": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "refresh"
+              ]
+            },
+            "example": "{\r\n    \"refresh\": \"{{refresh}}\" \r\n}",
+            "data": "{\r\n    \"refresh\": \"{{refresh}}\" \r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:25:59.000Z",
+          "updatedAt": "2026-11-26T13:25:59.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762963,
+          "name": "GET - Personas sin JWT (401)",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:26:42.000Z",
+          "updatedAt": "2026-11-26T13:26:42.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762971,
+          "name": "GET - Perfil propio autorizado",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/1/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:51:33.000Z",
+          "updatedAt": "2026-11-26T13:51:33.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762972,
+          "name": "GET - Perfil ajeno denegado (403)",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/2/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:52:36.000Z",
+          "updatedAt": "2026-11-26T13:52:36.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762974,
+          "name": "GET - Listado denegado (403)",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:53:54.000Z",
+          "updatedAt": "2026-11-26T13:53:54.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762975,
+          "name": "GET - Sin autenticacion (401)",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/1/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {
+            "type": "noauth"
+          },
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:54:45.000Z",
+          "updatedAt": "2026-11-26T13:54:45.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762976,
+          "name": "GET - Perfil ajeno denegado (403)",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/2/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:56:25.000Z",
+          "updatedAt": "2026-11-26T13:56:25.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762977,
+          "name": "GET - Listado denegado (403)",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-11-26T13:57:18.000Z",
+          "updatedAt": "2026-11-26T13:57:18.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 762978,
+          "name": "GET - Personas Administrador",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-11-26T14:00:05.000Z",
+          "updatedAt": "2026-11-26T14:00:05.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 764128,
+          "name": "POST - Login JWT Administrador",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/token/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string"
+                },
+                "password": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "username",
+                "password"
+              ]
+            },
+            "example": "{\r\n    \"username\": \"{{username}}\",\r\n    \"password\": \"{{password}}\"\r\n}",
+            "data": "{\r\n    \"username\": \"{{username}}\",\r\n    \"password\": \"{{password}}\"\r\n}"
+          },
+          "parameters": {},
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {},
+          "folderId": 0,
+          "createdAt": "2026-12-01T19:49:26.000Z",
+          "updatedAt": "2026-12-01T19:49:26.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 764130,
+          "name": "POST - Crear persona",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/personas/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "identificador": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "apellido": {
+                  "type": "string"
+                },
+                "fecha_nacimiento": {
+                  "type": "string"
+                },
+                "correo": {
+                  "type": "string"
+                },
+                "telefono": {
+                  "type": "string"
+                },
+                "activo": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "identificador",
+                "nombre",
+                "apellido",
+                "fecha_nacimiento",
+                "correo",
+                "telefono",
+                "activo"
+              ]
+            },
+            "example": "{\r\n    \"identificador\": \"PER005\",\r\n    \"nombre\": \"Pedro\",\r\n    \"apellido\": \"Ramirez\",\r\n    \"fecha_nacimiento\": \"1995-03-15\",\r\n    \"correo\": \"pedro@example.com\",\r\n    \"telefono\": \"+56900000055\",\r\n    \"activo\": true\r\n}",
+            "data": "{\r\n    \"identificador\": \"PER005\",\r\n    \"nombre\": \"Pedro\",\r\n    \"apellido\": \"Ramirez\",\r\n    \"fecha_nacimiento\": \"1995-03-15\",\r\n    \"correo\": \"pedro@example.com\",\r\n    \"telefono\": \"+56900000055\",\r\n    \"activo\": true\r\n}"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json",
+                "sampleValue": "application/json",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-12-01T19:52:19.000Z",
+          "updatedAt": "2026-12-01T19:52:19.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 764133,
+          "name": "PATCH - Actualizar persona",
+          "method": "patch",
+          "path": "http://127.0.0.1:8000/api/personas/5/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "telefono": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "telefono"
+              ]
+            },
+            "example": "{\r\n    \"telefono\": \"+56911112222\"\r\n}",
+            "data": "{\r\n    \"telefono\": \"+56911112222\"\r\n}"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json",
+                "sampleValue": "application/json",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-12-01T20:04:20.000Z",
+          "updatedAt": "2026-12-01T20:04:20.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 764135,
+          "name": "DELETE - Eliminar persona",
+          "method": "delete",
+          "path": "http://127.0.0.1:8000/api/personas/5/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-12-01T20:08:51.000Z",
+          "updatedAt": "2026-12-01T20:08:51.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 764136,
+          "name": "POST - Crear relacion personal",
+          "method": "post",
+          "path": "http://127.0.0.1:8000/api/relaciones-personales/",
+          "requestBody": {
+            "type": "application/json",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "persona_origen": {
+                  "type": "integer"
+                },
+                "persona_destino": {
+                  "type": "integer"
+                },
+                "tipo_relacion": {
+                  "type": "string"
+                },
+                "activa": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "persona_origen",
+                "persona_destino",
+                "tipo_relacion",
+                "activa"
+              ]
+            },
+            "example": "{\r\n    \"persona_origen\": 3,\r\n    \"persona_destino\": 4,\r\n    \"tipo_relacion\": \"HERMANO\",\r\n    \"activa\": true\r\n}",
+            "data": "{\r\n    \"persona_origen\": 3,\r\n    \"persona_destino\": 4,\r\n    \"tipo_relacion\": \"HERMANO\",\r\n    \"activa\": true\r\n}"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-12-01T20:11:27.000Z",
+          "updatedAt": "2026-12-01T20:11:27.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 764138,
+          "name": "GET - Consultar relaciones personales",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/relaciones-personales/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "query": [
+              {
+                "name": "",
+                "enable": true
+              }
+            ],
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-12-01T20:13:24.000Z",
+          "updatedAt": "2026-12-01T20:13:24.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        },
+        {
+          "id": 764139,
+          "name": "GET - Perfil propio autorizado (200)",
+          "method": "get",
+          "path": "http://127.0.0.1:8000/api/personas/1/",
+          "requestBody": {
+            "type": "none"
+          },
+          "parameters": {
+            "header": [
+              {
+                "name": "Authorization",
+                "value": "Bearer {{access}}",
+                "sampleValue": "Bearer {{access}}",
+                "enable": true
+              }
+            ]
+          },
+          "commonParameters": {
+            "query": [],
+            "body": [],
+            "header": [],
+            "cookie": []
+          },
+          "preProcessors": [],
+          "postProcessors": [],
+          "auth": {},
+          "advancedSettings": {
+            "disabledSystemHeaders": {}
+          },
+          "folderId": 0,
+          "createdAt": "2026-12-01T20:17:15.000Z",
+          "updatedAt": "2026-12-01T20:17:15.000Z",
+          "projectId": 1419606,
+          "creatorId": 1093013,
+          "editorId": 1093013
+        }
+      ]
+    }
+  ],
+  "apiTestCaseCollection": [
+    {
+      "id": 0,
+      "name": "Root",
+      "children": [],
+      "items": []
+    }
+  ],
+  "testCaseReferences": [],
+  "environments": [],
+  "commonScripts": [],
+  "databaseConnections": [],
+  "globalVariables": [],
+  "commonParameters": null,
+  "customFunctions": [],
+  "projectTestCaseCategories": [
+    {
+      "id": 2034915,
+      "name": "Positive",
+      "description": "Valid inputs and correct expected results, representing typical usage."
+    },
+    {
+      "id": 2034916,
+      "name": "Negative",
+      "description": "Negative, invalid inputs such as missing fields, wrong types, unsupported methods, etc."
+    },
+    {
+      "id": 2034917,
+      "name": "Boundary",
+      "description": "Extreme or edge conditions, such as maximum string length, empty values, zero, null, etc."
+    },
+    {
+      "id": 2034918,
+      "name": "Security",
+      "description": "Test cases that may expose API security risks."
+    },
+    {
+      "id": 2034919,
+      "name": "Other",
+      "description": "Test cases not classified under existing categories."
+    }
+  ],
+  "projectTestCaseTags": [
+    {
+      "id": 10111942,
+      "name": "Required Fields Only",
+      "description": "Send only the required fields with valid values, omitting all optional fields, to test minimal valid requests."
+    },
+    {
+      "id": 10111943,
+      "name": "Valid Semantic",
+      "description": "Use values that are syntactically correct and also make sense in the business logic or domain context."
+    },
+    {
+      "id": 10111944,
+      "name": "Enum Combination Coverage",
+      "description": "For all enum-type parameters, apply orthogonal design to systematically construct test case combinations of parameters and their enum values, dedicated to testing enum coverage."
+    },
+    {
+      "id": 10111945,
+      "name": "Other Positive Case",
+      "description": "Provide realistic and valid inputs that match the API specification, producing the correct and expected result."
+    },
+    {
+      "id": 10111946,
+      "name": "Missing Required Fields",
+      "description": "Omit one or more required fields in the request body or parameters."
+    },
+    {
+      "id": 10111947,
+      "name": "Invalid Values",
+      "description": "Provide values that are within the correct type and format, but logically invalid for the field."
+    },
+    {
+      "id": 10111948,
+      "name": "Type Errors",
+      "description": "Use values with incorrect data types, such as sending a string instead of an integer."
+    },
+    {
+      "id": 10111949,
+      "name": "Format Errors",
+      "description": "Provide values in an incorrect format, e.g., wrong date pattern, malformed email address."
+    },
+    {
+      "id": 10111950,
+      "name": "Semantic Errors",
+      "description": "Use syntactically correct and properly formatted values that are logically impossible or violate domain rules."
+    },
+    {
+      "id": 10111951,
+      "name": "Other Negative Case",
+      "description": "Provide invalid or unexpected inputs that should trigger error handling or rejection by the API."
+    },
+    {
+      "id": 10111952,
+      "name": "Null",
+      "description": "Must be the JSON literal `null` (not empty, not \"null\")."
+    },
+    {
+      "id": 10111953,
+      "name": "Zero",
+      "description": "Must be the numeric literal 0."
+    },
+    {
+      "id": 10111954,
+      "name": "Empty Values",
+      "description": "Must be \"\"."
+    },
+    {
+      "id": 10111955,
+      "name": "Max Values",
+      "description": "Provide the exact minimum and maximum allowed values for numeric or date fields."
+    },
+    {
+      "id": 10111956,
+      "name": "Min Values",
+      "description": "Provide the exact minimum and maximum allowed values for numeric or date fields."
+    },
+    {
+      "id": 10111957,
+      "name": "Overflow",
+      "description": "Provide values just beyond the allowed minimum or maximum boundaries."
+    },
+    {
+      "id": 10111958,
+      "name": "Underflow",
+      "description": "Provide values just beyond the allowed minimum or maximum boundaries."
+    },
+    {
+      "id": 10111959,
+      "name": "Overly Long Strings",
+      "description": "Provide strings longer than the maximum allowed length, or shorter than the minimum required length."
+    },
+    {
+      "id": 10111960,
+      "name": "Overly Short Strings",
+      "description": "Provide strings longer than the maximum allowed length, or shorter than the minimum required length."
+    },
+    {
+      "id": 10111961,
+      "name": "Broken Object Level Authorization",
+      "description": "Users access or manipulate data objects without proper authorization."
+    },
+    {
+      "id": 10111962,
+      "name": "Access Control",
+      "description": "Restricting resources and actions users can access based on roles, permissions, or attributes."
+    },
+    {
+      "id": 10111963,
+      "name": "Auth Failures",
+      "description": "Authentication is weak, misconfigured, or bypassed, allowing unauthorized access."
+    },
+    {
+      "id": 10111964,
+      "name": "SQL Injection",
+      "description": "Insert malicious SQL code into input fields to test for SQL injection vulnerabilities."
+    },
+    {
+      "id": 10111965,
+      "name": "XSS Injection",
+      "description": "Inject JavaScript or HTML tags to test for cross-site scripting vulnerabilities."
+    },
+    {
+      "id": 10111966,
+      "name": "Fuzzy Input",
+      "description": "Send large or randomly generated payloads to test input validation and stability."
+    },
+    {
+      "id": 10111967,
+      "name": "Command Injection",
+      "description": "Insert shell commands into inputs to test for command execution vulnerabilities."
+    },
+    {
+      "id": 10111968,
+      "name": "JSON Injection",
+      "description": "Insert malicious or unexpected JSON structures to test parsing and validation."
+    },
+    {
+      "id": 10111969,
+      "name": "NoSQL Injection",
+      "description": "Provide NoSQL-specific malicious queries or operators to test for injection vulnerabilities."
+    },
+    {
+      "id": 10111970,
+      "name": "Other",
+      "description": "Test cases not classified under existing categories."
+    }
+  ],
+  "projectAssociations": [],
+  "moduleSettings": [
+    {
+      "id": "1532024",
+      "name": "Default module",
+      "description": "",
+      "moduleVariables": [],
+      "openApiInfo": {}
+    }
+  ]
+}
