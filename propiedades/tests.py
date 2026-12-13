@@ -3,6 +3,7 @@ from secrets import token_urlsafe
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.db import IntegrityError
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -426,3 +427,42 @@ class PropiedadesAPITests(APITestCase):
                 "vigente_hasta": (ahora - timedelta(minutes=1)).isoformat(),
             },
         )
+
+    def test_seed_propiedades_es_idempotente(self):
+        call_command("seed_propiedades", count=3, verbosity=0)
+        conteos = [
+            Terreno.objects.filter(nombre__startswith="Terreno semilla").count(),
+            Vivienda.objects.filter(
+                identificador__startswith="Vivienda "
+            ).count(),
+            PuntoAcceso.objects.filter(nombre__startswith="Acceso ").count(),
+            AsignacionVivienda.objects.filter(
+                persona__identificador__startswith="SEED-ADMIN"
+            ).count(),
+            AsignacionTerreno.objects.filter(
+                persona__identificador__startswith="SEED-WORKER"
+            ).count(),
+            PermisoAcceso.objects.filter(
+                persona__identificador__startswith="SEED-"
+            ).count(),
+        ]
+        self.assertEqual(conteos, [3, 3, 3, 3, 3, 6])
+
+        call_command("seed_propiedades", count=3, verbosity=0)
+        siguientes = [
+            Terreno.objects.filter(nombre__startswith="Terreno semilla").count(),
+            Vivienda.objects.filter(
+                identificador__startswith="Vivienda "
+            ).count(),
+            PuntoAcceso.objects.filter(nombre__startswith="Acceso ").count(),
+            AsignacionVivienda.objects.filter(
+                persona__identificador__startswith="SEED-ADMIN"
+            ).count(),
+            AsignacionTerreno.objects.filter(
+                persona__identificador__startswith="SEED-WORKER"
+            ).count(),
+            PermisoAcceso.objects.filter(
+                persona__identificador__startswith="SEED-"
+            ).count(),
+        ]
+        self.assertEqual(siguientes, conteos)
