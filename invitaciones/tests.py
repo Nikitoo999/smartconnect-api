@@ -12,7 +12,7 @@ from rest_framework.test import APITestCase
 from personas.models import Persona
 from propiedades.models import PuntoAcceso, Terreno
 
-from .models import Invitacion
+from .models import HistorialDuracionTerreno, Invitacion
 from .services import canjear_invitacion
 
 
@@ -165,6 +165,38 @@ class InvitacionesAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(respuesta.status_code, 409)
+
+    def test_cambio_duracion_recalcula_vigentes_y_audita(self):
+        datos = self.crear()
+        invitacion = Invitacion.objects.get(pk=datos["id"])
+        emitida_en = invitacion.emitida_en
+
+        self.como(self.admin)
+        respuesta = self.client.patch(
+            f"/api/terrenos/{self.terreno.pk}/",
+            {"duracion_invitacion_minutos": 60},
+            format="json",
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        invitacion.refresh_from_db()
+        self.assertEqual(
+            invitacion.expira_en - invitacion.emitida_en,
+            timedelta(minutes=60),
+        )
+        self.assertEqual(invitacion.emitida_en, emitida_en)
+        historial = HistorialDuracionTerreno.objects.get()
+        self.assertEqual(historial.duracion_anterior_minutos, 30)
+        self.assertEqual(historial.duracion_nueva_minutos, 60)
+        self.assertEqual(historial.cambiado_por, self.admin.usuario)
+
+    def test_codigo_desconocido_responde_404(self):
+        self.client.force_authenticate(user=None)
+        respuesta = self.client.post(
+            "/api/invitaciones/canjear/",
+            {"codigo": "codigo-inexistente", "punto_acceso": self.punto.pk},
+            format="json",
+        )
+        self.assertEqual(respuesta.status_code, 404)
 
 
 class InvitacionesConcurrenciaTests(TransactionTestCase):

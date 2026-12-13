@@ -4,7 +4,7 @@ import qrcode
 from django.http import HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -134,7 +134,7 @@ class InvitacionViewSet(viewsets.ReadOnlyModelViewSet):
                 punto_acceso=serializer.validated_data["punto_acceso"],
             )
         except InvitacionNoEncontrada as exc:
-            raise ValidationError({"detail": "Código de invitación desconocido."}) from exc
+            raise NotFound("Código de invitación desconocido.") from exc
         except PuntoAccesoIncorrecto as exc:
             raise ValidationError({"detail": "El punto de acceso no corresponde."}) from exc
         except InvitacionUsada as exc:

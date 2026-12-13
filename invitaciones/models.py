@@ -1,11 +1,12 @@
 from secrets import token_urlsafe
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
 from personas.models import Persona
-from propiedades.models import PuntoAcceso
+from propiedades.models import PuntoAcceso, Terreno
 
 
 class Invitacion(models.Model):
@@ -79,3 +80,34 @@ class Invitacion(models.Model):
             raise ValidationError(
                 "Una invitación utilizada no puede modificarse ni reactivarse."
             )
+
+
+class HistorialDuracionTerreno(models.Model):
+    terreno = models.ForeignKey(
+        Terreno,
+        on_delete=models.PROTECT,
+        related_name="historial_duracion_invitaciones",
+    )
+    duracion_anterior_minutos = models.PositiveIntegerField()
+    duracion_nueva_minutos = models.PositiveIntegerField()
+    cambiado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="cambios_duracion_invitaciones",
+    )
+    cambiado_en = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-cambiado_en", "id"]
+        verbose_name = "historial de duración de invitaciones"
+        verbose_name_plural = "historiales de duración de invitaciones"
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(duracion_anterior_minutos__gte=1),
+                name="duracion_anterior_minutos_valida",
+            ),
+            models.CheckConstraint(
+                check=models.Q(duracion_nueva_minutos__gte=1),
+                name="duracion_nueva_minutos_valida",
+            ),
+        ]

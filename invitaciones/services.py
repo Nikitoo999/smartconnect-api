@@ -1,11 +1,12 @@
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from propiedades.services.autorizacion import puede_gestionar
 
-from .models import Invitacion
+from .models import HistorialDuracionTerreno, Invitacion
 
 
 class InvitacionNoAutorizada(Exception):
@@ -109,3 +110,33 @@ def canjear_invitacion(*, codigo, punto_acceso, ahora=None):
         invitacion.estado = Invitacion.Estado.USADA
         invitacion.usada_en = ahora
         return invitacion
+
+
+def actualizar_duracion_terreno(
+    *,
+    terreno,
+    duracion_anterior,
+    cambiado_por,
+    ahora=None,
+):
+    ahora = ahora or timezone.now()
+    duracion_nueva = terreno.duracion_invitacion_minutos
+    if duracion_anterior == duracion_nueva:
+        return
+    with transaction.atomic():
+        terreno_bloqueado = type(terreno).objects.select_for_update().get(pk=terreno.pk)
+        Invitacion.objects.filter(
+            punto_acceso__terreno=terreno_bloqueado,
+            estado=Invitacion.Estado.PENDIENTE,
+            expira_en__gt=ahora,
+        ).update(
+            expira_en=F("emitida_en")
+            + timedelta(minutes=duracion_nueva)
+        )
+        HistorialDuracionTerreno.objects.create(
+            terreno=terreno_bloqueado,
+            duracion_anterior_minutos=duracion_anterior,
+            duracion_nueva_minutos=duracion_nueva,
+            cambiado_por=cambiado_por,
+            cambiado_en=ahora,
+        )

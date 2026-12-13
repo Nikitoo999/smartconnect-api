@@ -127,6 +127,18 @@ class TerrenoViewSet(PropiedadViewSet):
     search_fields = ("nombre", "direccion", "administrador__nombre", "administrador__apellido")
     ordering_fields = ("id", "nombre", "direccion", "administrador", "duracion_invitacion_minutos")
 
+    def perform_update(self, serializer):
+        duracion_anterior = serializer.instance.duracion_invitacion_minutos
+        super().perform_update(serializer)
+        if duracion_anterior != serializer.instance.duracion_invitacion_minutos:
+            from invitaciones.services import actualizar_duracion_terreno
+
+            actualizar_duracion_terreno(
+                terreno=serializer.instance,
+                duracion_anterior=duracion_anterior,
+                cambiado_por=self.request.user,
+            )
+
 
 class AsignacionViviendaViewSet(PropiedadViewSet):
     queryset = AsignacionVivienda.objects.select_related("persona", "vivienda").all()
