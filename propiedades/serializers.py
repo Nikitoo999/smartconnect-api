@@ -1,7 +1,14 @@
+from django.db import models
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
+from .models import (
+    AsignacionTerreno,
+    AsignacionVivienda,
+    PuntoAcceso,
+    Terreno,
+    Vivienda,
+)
 
 
 class PropiedadSerializer(serializers.ModelSerializer):
@@ -30,6 +37,7 @@ class TerrenoSerializer(PropiedadSerializer):
             "administrador",
             "administrador_nombre",
             "administrador_apellido",
+            "duracion_invitacion_minutos",
         ]
         read_only_fields = ["id"]
 
@@ -37,6 +45,12 @@ class TerrenoSerializer(PropiedadSerializer):
         administrador = data.get("administrador", getattr(self.instance, "administrador", None))
         if administrador is None or not administrador.activo:
             raise serializers.ValidationError({"administrador": "Se requiere una persona activa."})
+        if data.get("duracion_invitacion_minutos", getattr(
+            self.instance, "duracion_invitacion_minutos", 30
+        )) < 1:
+            raise serializers.ValidationError(
+                {"duracion_invitacion_minutos": "Debe ser al menos 1 minuto."}
+            )
         return data
 
 
@@ -160,5 +174,64 @@ class AsignacionViviendaSerializer(PropiedadSerializer):
             raise serializers.ValidationError(
                 "Ya existe una asignación activa para esta persona, vivienda y "
                 "tipo de participación."
+            )
+        return data
+
+
+class AsignacionTerrenoSerializer(PropiedadSerializer):
+    persona_nombre = serializers.CharField(source="persona.nombre", read_only=True)
+    persona_apellido = serializers.CharField(source="persona.apellido", read_only=True)
+    terreno_nombre = serializers.CharField(source="terreno.nombre", read_only=True)
+
+    class Meta:
+        model = AsignacionTerreno
+        fields = [
+            "id",
+            "persona",
+            "persona_nombre",
+            "persona_apellido",
+            "terreno",
+            "terreno_nombre",
+            "fecha_inicio",
+            "fecha_fin",
+            "activa",
+        ]
+        read_only_fields = ["id"]
+        validators = []
+
+    def validate(self, data):
+        instance = self.instance
+        persona = data.get("persona", getattr(instance, "persona", None))
+        terreno = data.get("terreno", getattr(instance, "terreno", None))
+        inicio = data.get(
+            "fecha_inicio", getattr(instance, "fecha_inicio", timezone.localdate())
+        )
+        fin = data.get("fecha_fin", getattr(instance, "fecha_fin", None))
+        if persona is None or not persona.activo:
+            raise serializers.ValidationError(
+                {"persona": "La persona debe estar activa."}
+            )
+        if fin is not None and fin < inicio:
+            raise serializers.ValidationError(
+                {"fecha_fin": "Debe ser igual o posterior al inicio."}
+            )
+        if not data.get("activa", getattr(instance, "activa", True)):
+            return data
+        solapadas = AsignacionTerreno.objects.filter(
+            persona=persona,
+            terreno=terreno,
+            activa=True,
+        )
+        if instance is not None:
+            solapadas = solapadas.exclude(pk=instance.pk)
+        solapadas = solapadas.filter(
+            models.Q(fecha_fin__isnull=True) | models.Q(fecha_fin__gte=inicio)
+        )
+        if fin is not None:
+            solapadas = solapadas.filter(fecha_inicio__lte=fin)
+        if solapadas.exists():
+            raise serializers.ValidationError(
+                "Ya existe una asignación activa y solapada para esta persona "
+                "y terreno."
             )
         return data

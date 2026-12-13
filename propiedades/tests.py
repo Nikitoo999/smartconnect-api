@@ -8,7 +8,13 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from personas.models import Persona
-from .models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
+from .models import (
+    AsignacionTerreno,
+    AsignacionVivienda,
+    PuntoAcceso,
+    Terreno,
+    Vivienda,
+)
 
 
 Tipo = AsignacionVivienda.TipoParticipacion
@@ -69,6 +75,8 @@ class PropiedadesAPITests(APITestCase):
         self.assertEqual(respuesta.status_code, esperado, (metodo, ruta, respuesta.status_code))
         if anterior is not None:
             self.assertEqual(self.estado(), anterior)
+        if isinstance(respuesta.data, dict) and "results" in respuesta.data:
+            return respuesta.data["results"]
         return respuesta.data
 
     def datos(self, **cambios):
@@ -230,3 +238,72 @@ class PropiedadesAPITests(APITestCase):
         self.solicitar("delete", f"viviendas/{self.va.pk}/", 409)
         self.solicitar("delete", ruta, 204)
         self.solicitar("post", "asignaciones-viviendas/", 201, self.datos(tipo_participacion=Tipo.PROPIETARIO_ADMIN))
+
+    def test_asignacion_terreno_permite_trabajador_sin_vivienda(self):
+        self.como("admin_a")
+        datos = {
+            "persona": self.personas["residente"].pk,
+            "terreno": self.a.pk,
+        }
+        fila = self.solicitar("post", "asignaciones-terrenos/", 201, datos)
+        self.assertEqual(fila["terreno"], self.a.pk)
+
+        self.como("residente")
+        self.assertEqual(
+            [item["id"] for item in self.solicitar("get", "terrenos/", 200)],
+            [self.a.pk],
+        )
+        self.assertEqual(
+            [item["id"] for item in self.solicitar("get", "puntos-acceso/", 200)],
+            [self.pa.pk],
+        )
+        self.solicitar("patch", f"asignaciones-terrenos/{fila['id']}/", 403, {"activa": False})
+
+        self.como("admin_a")
+        self.solicitar("post", "asignaciones-terrenos/", 400, datos)
+        self.solicitar(
+            "patch",
+            f"asignaciones-terrenos/{fila['id']}/",
+            400,
+            {"fecha_fin": str(self.hoy - timedelta(days=1))},
+        )
+        self.solicitar("delete", f"asignaciones-terrenos/{fila['id']}/", 204)
+
+    def test_paginacion_busqueda_ordenamiento_y_duracion(self):
+        self.client.force_authenticate(self.root)
+        resultado = self.client.get(
+            "/api/terrenos/?search=admin_a&ordering=-nombre"
+        )
+        self.assertEqual(resultado.status_code, 200)
+        self.assertEqual(resultado.data["count"], 1)
+
+        self.solicitar(
+            "patch",
+            f"terrenos/{self.a.pk}/",
+            200,
+            {"duracion_invitacion_minutos": 45},
+        )
+        self.assertEqual(
+            self.solicitar("get", "terrenos/?ordering=-duracion_invitacion_minutos", 200)[0]["id"],
+            self.a.pk,
+        )
+        self.solicitar(
+            "patch",
+            f"terrenos/{self.a.pk}/",
+            400,
+            {"duracion_invitacion_minutos": 0},
+        )
+
+    def test_asignacion_terreno_restringe_por_terreno(self):
+        asignacion = AsignacionTerreno.objects.create(
+            persona=self.personas["residente"],
+            terreno=self.a,
+        )
+        self.como("admin_b")
+        self.solicitar("get", f"asignaciones-terrenos/{asignacion.pk}/", 403)
+        self.solicitar(
+            "post",
+            "asignaciones-terrenos/",
+            403,
+            {"persona": self.personas["residente"].pk, "terreno": self.a.pk},
+        )

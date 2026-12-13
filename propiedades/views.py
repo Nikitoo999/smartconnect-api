@@ -3,21 +3,40 @@ from django.db.models import ProtectedError
 from rest_framework import status, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from .models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
+from .models import (
+    AsignacionTerreno,
+    AsignacionVivienda,
+    PuntoAcceso,
+    Terreno,
+    Vivienda,
+)
 from .permissions import (
-    PermisoAsignacionVivienda, PermisoPuntoAcceso, PermisoTerreno, PermisoVivienda,
+    PermisoAsignacionTerreno,
+    PermisoAsignacionVivienda,
+    PermisoPuntoAcceso,
+    PermisoTerreno,
+    PermisoVivienda,
     obtener_persona,
 )
 from .serializers import (
-    AsignacionViviendaSerializer, PuntoAccesoSerializer, TerrenoSerializer, ViviendaSerializer,
+    AsignacionTerrenoSerializer,
+    AsignacionViviendaSerializer,
+    PuntoAccesoSerializer,
+    TerrenoSerializer,
+    ViviendaSerializer,
 )
 
 
 class PropiedadViewSet(viewsets.ModelViewSet):
     authentication_classes = [JWTAuthentication]
+    pagination_class = PageNumberPagination
+    filter_backends = [SearchFilter, OrderingFilter]
+    ordering = ["id"]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -82,6 +101,8 @@ class ViviendaViewSet(PropiedadViewSet):
     politica = PermisoVivienda
     permission_classes = [IsAuthenticated, politica]
     filtros = ("terreno", "tipo")
+    search_fields = ("identificador", "descripcion", "terreno__nombre")
+    ordering_fields = ("id", "terreno", "tipo", "identificador")
 
 
 class PuntoAccesoViewSet(PropiedadViewSet):
@@ -90,6 +111,8 @@ class PuntoAccesoViewSet(PropiedadViewSet):
     politica = PermisoPuntoAcceso
     permission_classes = [IsAuthenticated, politica]
     filtros = ("terreno", "tipo", "activo")
+    search_fields = ("nombre", "terreno__nombre")
+    ordering_fields = ("id", "terreno", "nombre", "tipo", "activo")
 
 
 class TerrenoViewSet(PropiedadViewSet):
@@ -98,6 +121,8 @@ class TerrenoViewSet(PropiedadViewSet):
     politica = PermisoTerreno
     permission_classes = [IsAuthenticated, politica]
     filtros = ("administrador",)
+    search_fields = ("nombre", "direccion", "administrador__nombre", "administrador__apellido")
+    ordering_fields = ("id", "nombre", "direccion", "administrador", "duracion_invitacion_minutos")
 
 
 class AsignacionViviendaViewSet(PropiedadViewSet):
@@ -106,3 +131,23 @@ class AsignacionViviendaViewSet(PropiedadViewSet):
     politica = PermisoAsignacionVivienda
     permission_classes = [IsAuthenticated, politica]
     filtros = ("persona", "vivienda", "tipo_participacion", "activa")
+    search_fields = ("persona__nombre", "persona__apellido", "vivienda__identificador")
+    ordering_fields = (
+        "id",
+        "persona",
+        "vivienda",
+        "tipo_participacion",
+        "fecha_inicio",
+        "fecha_fin",
+        "activa",
+    )
+
+
+class AsignacionTerrenoViewSet(PropiedadViewSet):
+    queryset = AsignacionTerreno.objects.select_related("persona", "terreno").all()
+    serializer_class = AsignacionTerrenoSerializer
+    politica = PermisoAsignacionTerreno
+    permission_classes = [IsAuthenticated, politica]
+    filtros = ("persona", "terreno", "activa")
+    search_fields = ("persona__nombre", "persona__apellido", "terreno__nombre")
+    ordering_fields = ("id", "persona", "terreno", "fecha_inicio", "fecha_fin", "activa")

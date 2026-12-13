@@ -2,7 +2,13 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
-from .models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
+from .models import (
+    AsignacionTerreno,
+    AsignacionVivienda,
+    PuntoAcceso,
+    Terreno,
+    Vivienda,
+)
 
 
 Tipo = AsignacionVivienda.TipoParticipacion
@@ -30,6 +36,15 @@ def terrenos_administrados(persona):
     return persona.terrenos_administrados.all()
 
 
+def asignaciones_terreno_vigentes(persona):
+    hoy = timezone.localdate()
+    return persona.asignaciones_terreno.filter(
+        Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=hoy),
+        activa=True,
+        fecha_inicio__lte=hoy,
+    )
+
+
 def viviendas_administradas(persona):
     asignaciones = asignaciones_vigentes(persona).filter(tipo_participacion=Tipo.PROPIETARIO_ADMIN)
     return Vivienda.objects.filter(pk__in=asignaciones.values("vivienda_id"))
@@ -41,7 +56,9 @@ def viviendas_asociadas(persona):
 
 def terrenos_visibles(persona):
     return Terreno.objects.filter(
-        Q(administrador=persona) | Q(pk__in=viviendas_asociadas(persona).values("terreno_id"))
+        Q(administrador=persona)
+        | Q(pk__in=viviendas_asociadas(persona).values("terreno_id"))
+        | Q(pk__in=asignaciones_terreno_vigentes(persona).values("terreno_id"))
     )
 
 
@@ -132,3 +149,20 @@ class PermisoAsignacionVivienda(PermisoPropiedadesBase):
         return tipo in PARTICIPANTES and vivienda is not None and viviendas_administradas(persona).filter(
             pk=vivienda.pk
         ).exists()
+
+
+class PermisoAsignacionTerreno(PermisoPropiedadesBase):
+    alcance_creacion = staticmethod(terrenos_administrados)
+
+    def visibles(self, persona):
+        return AsignacionTerreno.objects.filter(
+            Q(persona=persona)
+            | Q(terreno__administrador=persona)
+        )
+
+    def puede_modificar(self, persona, obj, action):
+        return obj.terreno.administrador_id == persona.pk
+
+    def permite_datos(self, persona, obj, datos):
+        terreno = datos.get("terreno", obj.terreno if obj else None)
+        return terreno is not None and terreno.administrador_id == persona.pk

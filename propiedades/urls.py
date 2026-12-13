@@ -1,6 +1,7 @@
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    AsignacionTerrenoViewSet,
     AsignacionViviendaViewSet,
     PuntoAccesoViewSet,
     TerrenoViewSet,
@@ -13,6 +14,9 @@ router.register("puntos-acceso", PuntoAccesoViewSet, basename="punto-acceso")
 router.register("terrenos", TerrenoViewSet, basename="terreno")
 router.register(
     "asignaciones-viviendas", AsignacionViviendaViewSet, basename="asignacion-vivienda"
+)
+router.register(
+    "asignaciones-terrenos", AsignacionTerrenoViewSet, basename="asignacion-terreno"
 )
 
 urlpatterns = router.urls
