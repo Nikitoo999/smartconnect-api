@@ -1,0 +1,249 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SmartConnect - Propiedades",
+    "version": "1.0.0",
+    "description": "CRUD de propiedades, asignaciones y permisos de acceso."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8000/api"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Terreno": {
+        "type": "object",
+        "required": ["nombre", "administrador"],
+        "properties": {
+          "id": {"type": "integer", "readOnly": true},
+          "nombre": {"type": "string", "maxLength": 120},
+          "direccion": {"type": "string", "maxLength": 255},
+          "administrador": {"type": "integer"},
+          "duracion_invitacion_minutos": {"type": "integer", "minimum": 1, "default": 30}
+        }
+      },
+      "Vivienda": {
+        "type": "object",
+        "required": ["terreno", "tipo", "identificador"],
+        "properties": {
+          "id": {"type": "integer", "readOnly": true},
+          "terreno": {"type": "integer"},
+          "tipo": {"type": "string", "enum": ["casa", "departamento"]},
+          "identificador": {"type": "string", "maxLength": 50},
+          "descripcion": {"type": "string", "maxLength": 255}
+        }
+      },
+      "PuntoAcceso": {
+        "type": "object",
+        "required": ["terreno", "nombre", "tipo"],
+        "properties": {
+          "id": {"type": "integer", "readOnly": true},
+          "terreno": {"type": "integer"},
+          "nombre": {"type": "string", "maxLength": 100},
+          "tipo": {"type": "string", "enum": ["puerta", "porton"]},
+          "activo": {"type": "boolean", "default": true}
+        }
+      },
+      "AsignacionVivienda": {
+        "type": "object",
+        "required": ["persona", "vivienda", "tipo_participacion"],
+        "properties": {
+          "id": {"type": "integer", "readOnly": true},
+          "persona": {"type": "integer"},
+          "vivienda": {"type": "integer"},
+          "tipo_participacion": {
+            "type": "string",
+            "enum": ["propietario_admin", "propietario", "arrendatario", "residente"]
+          },
+          "fecha_inicio": {"type": "string", "format": "date"},
+          "fecha_fin": {"type": "string", "format": "date", "nullable": true},
+          "activa": {"type": "boolean", "default": true}
+        }
+      },
+      "AsignacionTerreno": {
+        "type": "object",
+        "required": ["persona", "terreno"],
+        "properties": {
+          "id": {"type": "integer", "readOnly": true},
+          "persona": {"type": "integer"},
+          "terreno": {"type": "integer"},
+          "fecha_inicio": {"type": "string", "format": "date"},
+          "fecha_fin": {"type": "string", "format": "date", "nullable": true},
+          "activa": {"type": "boolean", "default": true}
+        }
+      },
+      "PermisoAcceso": {
+        "type": "object",
+        "required": ["persona", "punto_acceso"],
+        "properties": {
+          "id": {"type": "integer", "readOnly": true},
+          "persona": {"type": "integer"},
+          "punto_acceso": {"type": "integer"},
+          "estado": {
+            "type": "string",
+            "enum": ["activo", "revocado", "suspendido"],
+            "default": "activo"
+          },
+          "vigente_desde": {"type": "string", "format": "date-time"},
+          "vigente_hasta": {"type": "string", "format": "date-time", "nullable": true}
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "detail": {"type": "string"}
+        }
+      }
+    }
+  },
+  "security": [{"bearerAuth": []}],
+  "paths": {
+    "/terrenos/": {
+      "get": {
+        "summary": "Listar terrenos",
+        "parameters": [
+          {"in": "query", "name": "search", "schema": {"type": "string"}},
+          {"in": "query", "name": "ordering", "schema": {"type": "string"}}
+        ],
+        "responses": {"200": {"description": "Listado paginado"}}
+      },
+      "post": {
+        "summary": "Crear terreno",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/Terreno"},
+              "example": {"nombre": "Norte", "direccion": "Av. Norte 100", "administrador": 2}
+            }
+          }
+        },
+        "responses": {"201": {"description": "Terreno creado"}, "403": {"description": "Sin permiso"}}
+      }
+    },
+    "/terrenos/{id}/": {
+      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "get": {"responses": {"200": {"description": "Terreno"}, "404": {"description": "No existe"}}},
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {"duracion_invitacion_minutos": 60}
+            }
+          }
+        },
+        "responses": {"200": {"description": "Terreno actualizado"}, "403": {"description": "Sin permiso"}}
+      },
+      "delete": {"responses": {"204": {"description": "Eliminado"}, "409": {"description": "Tiene relaciones"}}}
+    },
+    "/viviendas/": {
+      "get": {"responses": {"200": {"description": "Listado paginado"}}},
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/Vivienda"},
+              "example": {"terreno": 1, "tipo": "casa", "identificador": "Casa 12"}
+            }
+          }
+        },
+        "responses": {"201": {"description": "Vivienda creada"}, "403": {"description": "Sin permiso"}}
+      }
+    },
+    "/viviendas/{id}/": {
+      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "get": {"responses": {"200": {"description": "Vivienda"}, "403": {"description": "Fuera de alcance"}}},
+      "patch": {"responses": {"200": {"description": "Vivienda actualizada"}, "403": {"description": "Sin permiso"}}},
+      "delete": {"responses": {"204": {"description": "Eliminada"}, "409": {"description": "Tiene relaciones"}}}
+    },
+    "/puntos-acceso/": {
+      "get": {"responses": {"200": {"description": "Listado paginado"}}},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/PuntoAcceso"},
+              "example": {"terreno": 1, "nombre": "Portón principal", "tipo": "porton", "activo": true}
+            }
+          }
+        },
+        "responses": {"201": {"description": "Punto creado"}, "403": {"description": "Sin permiso"}}
+      }
+    },
+    "/puntos-acceso/{id}/": {
+      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "get": {"responses": {"200": {"description": "Punto de acceso"}}},
+      "patch": {"responses": {"200": {"description": "Punto actualizado"}, "403": {"description": "Sin permiso"}}},
+      "delete": {"responses": {"204": {"description": "Eliminado"}, "409": {"description": "Tiene relaciones"}}}
+    },
+    "/asignaciones-viviendas/": {
+      "get": {"responses": {"200": {"description": "Listado paginado"}}},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/AsignacionVivienda"},
+              "example": {"persona": 3, "vivienda": 1, "tipo_participacion": "residente"}
+            }
+          }
+        },
+        "responses": {"201": {"description": "Asignación creada"}, "400": {"description": "Datos inválidos"}}
+      }
+    },
+    "/asignaciones-viviendas/{id}/": {
+      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "get": {"responses": {"200": {"description": "Asignación"}}},
+      "patch": {"responses": {"200": {"description": "Asignación actualizada"}, "400": {"description": "Datos inválidos"}}},
+      "delete": {"responses": {"204": {"description": "Eliminada"}, "403": {"description": "Sin permiso"}}}
+    },
+    "/asignaciones-terrenos/": {
+      "get": {"responses": {"200": {"description": "Listado paginado"}}},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/AsignacionTerreno"},
+              "example": {"persona": 4, "terreno": 1}
+            }
+          }
+        },
+        "responses": {"201": {"description": "Asignación creada"}, "403": {"description": "Sin permiso"}}
+      }
+    },
+    "/asignaciones-terrenos/{id}/": {
+      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "get": {"responses": {"200": {"description": "Asignación"}}},
+      "patch": {"responses": {"200": {"description": "Asignación actualizada"}}},
+      "delete": {"responses": {"204": {"description": "Eliminada"}}}
+    },
+    "/permisos-acceso/": {
+      "get": {"responses": {"200": {"description": "Listado paginado"}}},
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/PermisoAcceso"},
+              "example": {"persona": 4, "punto_acceso": 1, "estado": "activo"}
+            }
+          }
+        },
+        "responses": {"201": {"description": "Permiso creado"}, "400": {"description": "Datos inválidos"}}
+      }
+    },
+    "/permisos-acceso/{id}/": {
+      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "get": {"responses": {"200": {"description": "Permiso"}}},
+      "patch": {"responses": {"200": {"description": "Permiso actualizado"}, "403": {"description": "Sin permiso"}}},
+      "delete": {"responses": {"204": {"description": "Eliminado"}}}
+    }
+  }
+}

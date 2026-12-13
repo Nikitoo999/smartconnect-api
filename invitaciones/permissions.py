@@ -1,6 +1,7 @@
 from django.db.models import Q
 from rest_framework.permissions import BasePermission
 
+from propiedades.permissions import viviendas_administradas
 from propiedades.services.autorizacion import puede_gestionar
 
 
@@ -31,4 +32,9 @@ def invitaciones_visibles(persona):
     return Invitacion.objects.filter(
         Q(solicitante=persona)
         | Q(punto_acceso__terreno__administrador=persona)
+        | Q(
+            punto_acceso__terreno_id__in=viviendas_administradas(
+                persona
+            ).values("terreno_id")
+        )
     ).distinct()

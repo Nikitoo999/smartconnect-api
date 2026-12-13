@@ -136,6 +136,8 @@ class InvitacionesAPITests(APITestCase):
         invitacion.estado = Invitacion.Estado.PENDIENTE
         with self.assertRaises(ValidationError):
             invitacion.full_clean()
+        with self.assertRaises(ValidationError):
+            invitacion.save()
 
     def test_canje_vencido_y_revocado(self):
         datos = self.crear()

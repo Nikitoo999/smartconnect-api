@@ -56,6 +56,16 @@ class Invitacion(models.Model):
         return f"{self.solicitante} -> {self.invitado} ({self.codigo_qr[:8]})"
 
     def save(self, *args, **kwargs):
+        if self.pk is not None:
+            anterior = (
+                Invitacion.objects.filter(pk=self.pk)
+                .values("estado")
+                .first()
+            )
+            if anterior and anterior["estado"] == self.Estado.USADA:
+                raise ValidationError(
+                    "Una invitación utilizada no puede modificarse ni reactivarse."
+                )
         if not self.codigo_qr:
             self.codigo_qr = self.generar_codigo_unico()
         super().save(*args, **kwargs)
