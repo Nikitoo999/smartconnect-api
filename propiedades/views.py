@@ -11,6 +11,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from .models import (
     AsignacionTerreno,
     AsignacionVivienda,
+    PermisoAcceso,
     PuntoAcceso,
     Terreno,
     Vivienda,
@@ -18,6 +19,7 @@ from .models import (
 from .permissions import (
     PermisoAsignacionTerreno,
     PermisoAsignacionVivienda,
+    PermisoPermisoAcceso,
     PermisoPuntoAcceso,
     PermisoTerreno,
     PermisoVivienda,
@@ -26,6 +28,7 @@ from .permissions import (
 from .serializers import (
     AsignacionTerrenoSerializer,
     AsignacionViviendaSerializer,
+    PermisoAccesoSerializer,
     PuntoAccesoSerializer,
     TerrenoSerializer,
     ViviendaSerializer,
@@ -151,3 +154,29 @@ class AsignacionTerrenoViewSet(PropiedadViewSet):
     filtros = ("persona", "terreno", "activa")
     search_fields = ("persona__nombre", "persona__apellido", "terreno__nombre")
     ordering_fields = ("id", "persona", "terreno", "fecha_inicio", "fecha_fin", "activa")
+
+
+class PermisoAccesoViewSet(PropiedadViewSet):
+    queryset = PermisoAcceso.objects.select_related(
+        "persona",
+        "punto_acceso",
+        "punto_acceso__terreno",
+    ).all()
+    serializer_class = PermisoAccesoSerializer
+    politica = PermisoPermisoAcceso
+    permission_classes = [IsAuthenticated, politica]
+    filtros = ("persona", "punto_acceso", "estado")
+    search_fields = (
+        "persona__nombre",
+        "persona__apellido",
+        "punto_acceso__nombre",
+        "punto_acceso__terreno__nombre",
+    )
+    ordering_fields = (
+        "id",
+        "persona",
+        "punto_acceso",
+        "estado",
+        "vigente_desde",
+        "vigente_hasta",
+    )

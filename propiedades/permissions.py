@@ -2,9 +2,12 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
+from .services.autorizacion import puede_gestionar
+
 from .models import (
     AsignacionTerreno,
     AsignacionVivienda,
+    PermisoAcceso,
     PuntoAcceso,
     Terreno,
     Vivienda,
@@ -166,3 +169,42 @@ class PermisoAsignacionTerreno(PermisoPropiedadesBase):
     def permite_datos(self, persona, obj, datos):
         terreno = datos.get("terreno", obj.terreno if obj else None)
         return terreno is not None and terreno.administrador_id == persona.pk
+
+
+class PermisoPermisoAcceso(PermisoPropiedadesBase):
+    def has_permission(self, request, view):
+        if request.user.is_authenticated and request.user.is_superuser:
+            return True
+        persona = obtener_persona(request.user)
+        if persona is None:
+            return False
+        if view.action == "create":
+            return True
+        return True
+
+    def visibles(self, persona):
+        return PermisoAcceso.objects.filter(
+            Q(persona=persona)
+            | Q(punto_acceso__terreno__administrador=persona)
+            | Q(
+                punto_acceso__terreno_id__in=viviendas_administradas(
+                    persona
+                ).values("terreno_id")
+            )
+        ).distinct()
+
+    def puede_modificar(self, persona, obj, action):
+        return puede_gestionar(
+            persona.usuario,
+            terreno=obj.punto_acceso.terreno,
+        )
+
+    def permite_datos(self, persona, obj, datos):
+        punto_acceso = datos.get(
+            "punto_acceso",
+            obj.punto_acceso if obj else None,
+        )
+        return punto_acceso is not None and puede_gestionar(
+            persona.usuario,
+            terreno=punto_acceso.terreno,
+        )

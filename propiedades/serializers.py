@@ -5,6 +5,7 @@ from rest_framework import serializers
 from .models import (
     AsignacionTerreno,
     AsignacionVivienda,
+    PermisoAcceso,
     PuntoAcceso,
     Terreno,
     Vivienda,
@@ -233,5 +234,78 @@ class AsignacionTerrenoSerializer(PropiedadSerializer):
             raise serializers.ValidationError(
                 "Ya existe una asignación activa y solapada para esta persona "
                 "y terreno."
+            )
+        return data
+
+
+class PermisoAccesoSerializer(PropiedadSerializer):
+    persona_nombre = serializers.CharField(source="persona.nombre", read_only=True)
+    persona_apellido = serializers.CharField(source="persona.apellido", read_only=True)
+    punto_acceso_nombre = serializers.CharField(
+        source="punto_acceso.nombre",
+        read_only=True,
+    )
+    estado_display = serializers.CharField(source="get_estado_display", read_only=True)
+
+    class Meta:
+        model = PermisoAcceso
+        fields = [
+            "id",
+            "persona",
+            "persona_nombre",
+            "persona_apellido",
+            "punto_acceso",
+            "punto_acceso_nombre",
+            "estado",
+            "estado_display",
+            "vigente_desde",
+            "vigente_hasta",
+        ]
+        read_only_fields = ["id"]
+        validators = []
+
+    def validate(self, data):
+        instance = self.instance
+        persona = data.get("persona", getattr(instance, "persona", None))
+        punto_acceso = data.get(
+            "punto_acceso",
+            getattr(instance, "punto_acceso", None),
+        )
+        estado = data.get("estado", getattr(instance, "estado", None))
+        desde = data.get(
+            "vigente_desde",
+            getattr(instance, "vigente_desde", timezone.now()),
+        )
+        hasta = data.get(
+            "vigente_hasta",
+            getattr(instance, "vigente_hasta", None),
+        )
+        if persona is None or not persona.activo:
+            raise serializers.ValidationError(
+                {"persona": "La persona debe estar activa."}
+            )
+        if hasta is not None and hasta < desde:
+            raise serializers.ValidationError(
+                {"vigente_hasta": "Debe ser igual o posterior al inicio."}
+            )
+        if estado != PermisoAcceso.Estado.ACTIVO:
+            return data
+        solapados = PermisoAcceso.objects.filter(
+            persona=persona,
+            punto_acceso=punto_acceso,
+            estado=PermisoAcceso.Estado.ACTIVO,
+        )
+        if instance is not None:
+            solapados = solapados.exclude(pk=instance.pk)
+        solapados = solapados.filter(
+            models.Q(vigente_hasta__isnull=True)
+            | models.Q(vigente_hasta__gte=desde)
+        )
+        if hasta is not None:
+            solapados = solapados.filter(vigente_desde__lte=hasta)
+        if solapados.exists():
+            raise serializers.ValidationError(
+                "Ya existe un permiso activo y solapado para esta persona "
+                "y punto de acceso."
             )
         return data
