@@ -32,9 +32,13 @@ CUENTAS_ACCESOS = {
 
 
 class Command(BaseCommand):
-    help = "Carga una demostración local completa en una sola transacción."
+    help = "Carga una demostración en una sola transacción. PostgreSQL requiere autorización explícita."
 
     def add_arguments(self, parser):
+        parser.add_argument(
+            "--permitir-postgresql", action="store_true",
+            help="Autoriza la carga en el PostgreSQL configurado. El superusuario demo queda deshabilitado.",
+        )
         parser.add_argument(
             "--con-semillas-carlos", action="store_true",
             help="Ejecuta seed_propiedades después de las semillas base, cuando esté integrado.",
@@ -42,12 +46,22 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        if connection.vendor != "sqlite":
-            raise CommandError("seed_demo requiere una base SQLite independiente.")
-        ruta = Path(connection.settings_dict["NAME"]).resolve()
-        originales = ("db.sqlite3", "db_clase4.sqlite3")
-        if any(ruta == (settings.BASE_DIR / nombre).resolve() for nombre in originales):
-            raise CommandError("Selecciona una base independiente con SMARTCONNECT_SQLITE_PATH.")
+        permitir_postgresql = options["permitir_postgresql"]
+        if connection.vendor == "postgresql":
+            if not permitir_postgresql:
+                raise CommandError("Para cargar semillas en PostgreSQL, indica --permitir-postgresql.")
+            # Serializa las cargas concurrentes de seed_demo en esta base hasta confirmar o revertir.
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [0x53434F4E, 1])
+        elif connection.vendor == "sqlite":
+            if permitir_postgresql:
+                raise CommandError("--permitir-postgresql requiere que la base configurada sea PostgreSQL.")
+            ruta = Path(connection.settings_dict["NAME"]).resolve()
+            originales = ("db.sqlite3", "db_clase4.sqlite3")
+            if any(ruta == (settings.BASE_DIR / nombre).resolve() for nombre in originales):
+                raise CommandError("Selecciona una base independiente con SMARTCONNECT_SQLITE_PATH.")
+        else:
+            raise CommandError("seed_demo requiere SQLite independiente o PostgreSQL autorizado explícitamente.")
         con_extension = options["con_semillas_carlos"]
         if con_extension and "seed_propiedades" not in get_commands():
             raise CommandError("El comando seed_propiedades aún no está integrado.")
@@ -177,8 +191,13 @@ class Command(BaseCommand):
 
         for nombre, persona in vinculadas.items():
             superusuario = nombre == "sc4_superusuario"
+            deshabilitado = superusuario and connection.vendor == "postgresql"
             usuario = usuarios.create_user(
-                username=nombre, password=clave_usuario, is_superuser=superusuario, is_staff=superusuario,
+                username=nombre,
+                password=None if deshabilitado else clave_usuario,
+                is_superuser=superusuario and not deshabilitado,
+                is_staff=superusuario and not deshabilitado,
+                is_active=not deshabilitado,
             )
             grupo.user_set.add(usuario)
             persona.usuario = usuario
@@ -226,7 +245,7 @@ class Command(BaseCommand):
     def clave_demo(variable):
         clave = os.environ.get(variable)
         if not clave or not clave.strip():
-            raise CommandError(f"Define {variable} para la demostración local.")
+            raise CommandError(f"Define {variable} para cargar la demostración.")
         return clave
 
     @staticmethod
