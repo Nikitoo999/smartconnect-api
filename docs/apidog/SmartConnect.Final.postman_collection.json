@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SmartConnect API · integración",
-    "description": "Colección de revisión local. Usar variables privadas para JWT, contraseña, claves de lector y códigos QR. Ver docs/apidog/FINAL.md.",
+    "description": "Colección integrada de SmartConnect. Usa un entorno privado para JWT, contraseña, clave de lector y QR. Consulta docs/apidog/FINAL.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -91,11 +91,6 @@
       "type": "string"
     },
     {
-      "key": "invitado_id",
-      "value": "",
-      "type": "string"
-    },
-    {
       "key": "administrador_id",
       "value": "",
       "type": "string"
@@ -163,6 +158,11 @@
     {
       "key": "intento_id",
       "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombre_invitado",
+      "value": "Invitado Demo",
       "type": "string"
     }
   ],
@@ -1501,10 +1501,10 @@
     },
     {
       "name": "Autorizaciones",
-      "description": "Las autorizaciones de UID y móvil se gestionan en Django Admin. La API de propiedades enumera los permisos de su rama, pendiente de unificación.",
+      "description": "CRUD de AutorizacionAcceso en /api/permisos-acceso/. La creación HTTP requiere una asignación vigente al evaluar el ingreso.",
       "item": [
         {
-          "name": "Listar permisos de propiedades",
+          "name": "Listar autorizaciones",
           "request": {
             "method": "GET",
             "header": [],
@@ -1534,7 +1534,7 @@
           ]
         },
         {
-          "name": "Consultar permiso de propiedades",
+          "name": "Consultar autorización",
           "request": {
             "method": "GET",
             "header": [],
@@ -1552,6 +1552,96 @@
             },
             "description": "HTTP esperado 200."
           }
+        },
+        {
+          "name": "Crear autorización para titular asignado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/permisos-acceso/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "permisos-acceso",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"persona\": {{persona_id}},\n  \"punto_acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.environment.set(\"autorizacion_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revocar autorización",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/permisos-acceso/{{autorizacion_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "permisos-acceso",
+                "{{autorizacion_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"revocado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2121,7 +2211,7 @@
     },
     {
       "name": "Invitaciones QR",
-      "description": "Emitir con un administrador del terreno y una Persona invitada. Canjear dos veces el mismo código.",
+      "description": "Emite por nombre con un administrador del terreno. El invitado puede canjear sin cuenta ni ficha de Persona.",
       "item": [
         {
           "name": "Listar invitaciones",
@@ -2174,21 +2264,20 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/invitaciones/crear/",
+              "raw": "{{base_url}}/api/invitaciones/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "api",
                 "invitaciones",
-                "crear",
                 ""
               ]
             },
             "description": "HTTP esperado 201.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"invitado\": {{invitado_id}},\n  \"punto_acceso\": {{acceso_id}}\n}",
+              "raw": "{\n  \"nombre_invitado\": \"{{nombre_invitado}}\",\n  \"acceso\": {{acceso_id}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2207,7 +2296,8 @@
                   "  const datos = pm.response.json();",
                   "  pm.environment.set(\"invitacion_id\", datos.id);",
                   "  pm.environment.set(\"codigo_qr\", datos.codigo_qr);",
-                  "}"
+                  "}",
+                  "pm.test(\"Invitado sin Persona\", () => pm.expect(pm.response.json().invitado).to.eql(null));"
                 ]
               }
             }
@@ -2433,7 +2523,7 @@
     },
     {
       "name": "Duración y revocación",
-      "description": "Usar un terreno de prueba. El PATCH actual también recalcula todas sus invitaciones pendientes vigentes. El ajuste individual queda pendiente.",
+      "description": "El predeterminado del terreno aplica a futuras emisiones. Ajusta una invitación vigente con el mismo código y revoca otra.",
       "item": [
         {
           "name": "Cambiar duración del terreno",
@@ -2481,6 +2571,57 @@
           ]
         },
         {
+          "name": "Ajustar invitación vigente",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/invitaciones/{{invitacion_id}}/duracion/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "invitaciones",
+                "{{invitacion_id}}",
+                "duracion",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"duracion_minutos\": 60\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Duración 60 y mismo código\", () => {",
+                  "  const datos = pm.response.json();",
+                  "  pm.expect(datos.duracion_minutos).to.eql(60);",
+                  "  pm.expect(datos.codigo_qr).to.eql(pm.variables.get(\"codigo_qr\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Emitir invitación para revocar",
           "request": {
             "method": "POST",
@@ -2491,21 +2632,20 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/invitaciones/crear/",
+              "raw": "{{base_url}}/api/invitaciones/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "api",
                 "invitaciones",
-                "crear",
                 ""
               ]
             },
             "description": "HTTP esperado 201.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"invitado\": {{invitado_id}},\n  \"punto_acceso\": {{acceso_id}}\n}",
+              "raw": "{\n  \"nombre_invitado\": \"{{nombre_invitado}}\",\n  \"acceso\": {{acceso_id}}\n}",
               "options": {
                 "raw": {
                   "language": "json"

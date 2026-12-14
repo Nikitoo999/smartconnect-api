@@ -8,24 +8,23 @@
 - Las asignaciones de vivienda mantienen fechas inclusivas, estado activo y una única asignación activa por persona, vivienda y tipo.
 - Las asignaciones de terreno permiten trabajadores sin vivienda. No pueden solaparse mientras estén activas.
 - Las eliminaciones protegidas responden `409`; los cambios fuera del alcance responden `403`.
-- Los listados admiten `search`, `ordering` y paginación por página.
+- Los listados aplican el alcance antes de `search`, `ordering` y `page`. Hay 10 filas por página y desempate estable por ID.
 
 ## Autorizaciones
 
-- `PermisoAcceso` vincula persona y punto de acceso con estado y vigencia.
-- Solo el administrador del terreno o el propietario administrador de una vivienda del terreno puede gestionar permisos.
-- Una persona tiene acceso cuando el permiso está activo, su vigencia incluye el instante consultado, el punto está activo y existe una asignación vigente de terreno o vivienda.
-- Los permisos vencidos, revocados o suspendidos no autorizan.
+- `AutorizacionAcceso` vincula persona y punto de acceso con estado, vigencia y requisito de asignación. `/api/permisos-acceso/` conserva su contrato y escribe en esta tabla.
+- El administrador de terreno gestiona autorizaciones de su ámbito. Un propietario administrador puede gestionar las autorizaciones con requisito de asignación de otros titulares con asignación vigente en sus viviendas.
+- UID y móvil comparten la evaluación. Punto y Persona deben estar activos. Una autorización activa y vigente con requisito de asignación exige una asignación vigente de terreno o de vivienda en ese terreno. Una autorización directa permite evaluar al titular aunque carezca de asignaciones.
+- Una autorización vencida, revocada o suspendida carece de vigencia para autorizar.
 
 ## Invitaciones QR
 
-- El solicitante y el invitado son personas distintas y explícitas.
+- El solicitante es una Persona activa vinculada a su usuario. Para el invitado basta el nombre. La ruta anterior conserva la opción de vincular una Persona existente.
 - El código usa `secrets.token_urlsafe(32)`, es único, indexado y no secuencial.
-- La duración predeterminada es 30 minutos; cada terreno puede configurarla.
-- Cambiarla recalcula únicamente invitaciones pendientes vigentes desde `emitida_en`, conserva el instante de emisión y registra auditoría.
-- La descarga QR exige autenticación y permiso sobre el terreno.
+- La duración predeterminada es 30 minutos. Cada terreno puede configurarla entre 1 y 1440 para nuevas invitaciones. El ajuste individual aplica el mismo rango desde `emitida_en`, conserva el código y audita instante, actor, valores anterior y nuevo.
+- El solicitante, el administrador del terreno y el superusuario pueden consultar, descargar y gestionar cada invitación visible. Un propietario administrador con autorización vigente en el punto puede emitir sus propias invitaciones.
 - El canje es público y valida código, punto de acceso, estado y vigencia.
 - Una puerta incorrecta no consume la invitación.
 - El canje usa transacción, bloqueo y actualización condicional para permitir un solo uso.
-- Una invitación usada es inmutable y no puede reactivarse.
-- Los estados HTTP son `400` para datos o puerta incorrectos, `403` para falta de permiso, `404` para código desconocido, `409` para uso/revocación conflictiva y `410` para vencimiento.
+- Las invitaciones usadas, revocadas y vencidas quedan fuera de ajustes. La revocación registra su actor y fecha.
+- `POST /api/accesos/invitacion/` registra la decisión con `201` si el punto existe y el cuerpo es válido. La ruta anterior conserva `400`, `404`, `409` y `410` según la denegación. Los detalles privados fuera de alcance devuelven `404`.

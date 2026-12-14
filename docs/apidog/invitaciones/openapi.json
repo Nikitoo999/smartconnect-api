@@ -22,42 +22,140 @@
       "Invitacion": {
         "type": "object",
         "properties": {
-          "id": {"type": "integer", "readOnly": true},
-          "solicitante": {"type": "integer", "readOnly": true},
-          "invitado": {"type": "integer"},
-          "punto_acceso": {"type": "integer"},
-          "codigo_qr": {"type": "string", "readOnly": true},
-          "link_qr": {"type": "string", "format": "uri", "readOnly": true},
-          "emitida_en": {"type": "string", "format": "date-time", "readOnly": true},
-          "expira_en": {"type": "string", "format": "date-time", "readOnly": true},
-          "estado": {
-            "type": "string",
-            "enum": ["pendiente", "usada", "revocada", "expirada"],
+          "id": {
+            "type": "integer",
             "readOnly": true
           },
-          "usada_en": {"type": "string", "format": "date-time", "nullable": true, "readOnly": true}
+          "solicitante": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "invitado": {
+            "type": "integer",
+            "nullable": true
+          },
+          "punto_acceso": {
+            "type": "integer"
+          },
+          "codigo_qr": {
+            "type": "string",
+            "readOnly": true
+          },
+          "link_qr": {
+            "type": "string",
+            "format": "uri",
+            "readOnly": true
+          },
+          "emitida_en": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "expira_en": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "usada",
+              "revocada",
+              "expirada"
+            ],
+            "readOnly": true
+          },
+          "usada_en": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true
+          },
+          "nombre_invitado": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "acceso": {
+            "type": "integer"
+          },
+          "vence_en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duracion_minutos": {
+            "type": "integer"
+          },
+          "revocada_en": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revocada_por": {
+            "type": "integer",
+            "nullable": true
+          }
         }
       },
       "CrearInvitacion": {
         "type": "object",
-        "required": ["invitado", "punto_acceso"],
+        "required": [
+          "invitado",
+          "punto_acceso"
+        ],
         "properties": {
-          "invitado": {"type": "integer", "example": 4},
-          "punto_acceso": {"type": "integer", "example": 1}
+          "invitado": {
+            "type": "integer",
+            "example": 4
+          },
+          "punto_acceso": {
+            "type": "integer",
+            "example": 1
+          }
         }
       },
       "Canje": {
         "type": "object",
-        "required": ["codigo", "punto_acceso"],
+        "required": [
+          "codigo",
+          "punto_acceso"
+        ],
         "properties": {
-          "codigo": {"type": "string", "example": "codigo-criptografico-de-ejemplo"},
-          "punto_acceso": {"type": "integer", "example": 1}
+          "codigo": {
+            "type": "string",
+            "example": "codigo-criptografico-de-ejemplo"
+          },
+          "punto_acceso": {
+            "type": "integer",
+            "example": 1
+          }
         }
       },
       "Error": {
         "type": "object",
         "properties": {
-          "detail": {"type": "string"}
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "CrearInvitacionPorNombre": {
+        "type": "object",
+        "required": [
+          "nombre_invitado",
+          "acceso"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "nombre_invitado": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "acceso": {
+            "type": "integer",
+            "minimum": 1
+          }
         }
       }
     }
@@ -65,21 +163,99 @@
   "paths": {
     "/invitaciones/": {
       "get": {
-        "security": [{"bearerAuth": []}],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Listar invitaciones visibles",
-        "responses": {"200": {"description": "Listado paginado"}}
-      }
-    },
-    "/invitaciones/crear/": {
+        "responses": {
+          "200": {
+            "description": "Listado paginado"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "ordering",
+            "schema": {
+              "type": "string",
+              "example": "-emitida_en,id"
+            }
+          }
+        ]
+      },
       "post": {
-        "security": [{"bearerAuth": []}],
-        "summary": "Crear invitación",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Emitir por nombre, sin cuenta ni Persona invitada",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {"$ref": "#/components/schemas/CrearInvitacion"},
-              "example": {"invitado": 4, "punto_acceso": 1}
+              "schema": {
+                "$ref": "#/components/schemas/CrearInvitacionPorNombre"
+              },
+              "example": {
+                "nombre_invitado": "Invitado Demo",
+                "acceso": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Invitación creada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "JWT requerido"
+          },
+          "403": {
+            "description": "Sin permiso en el punto"
+          }
+        }
+      }
+    },
+    "/invitaciones/crear/": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Emitir con ID de Persona (compatibilidad)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrearInvitacion"
+              },
+              "example": {
+                "invitado": 4,
+                "punto_acceso": 1
+              }
             }
           }
         },
@@ -98,64 +274,149 @@
               }
             }
           },
-          "403": {"description": "Solicitante sin permiso"}
+          "403": {
+            "description": "Solicitante sin permiso"
+          }
         }
       }
     },
     "/invitaciones/{id}/": {
-      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
       "get": {
-        "security": [{"bearerAuth": []}],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Invitación",
             "content": {
               "application/json": {
-                "schema": {"$ref": "#/components/schemas/Invitacion"}
+                "schema": {
+                  "$ref": "#/components/schemas/Invitacion"
+                }
               }
             }
           },
-          "403": {"description": "Sin permiso"}
+          "403": {
+            "description": "Se requiere Persona activa"
+          },
+          "401": {
+            "description": "JWT requerido"
+          },
+          "404": {
+            "description": "Invitación inexistente o fuera de alcance"
+          }
         }
       }
     },
     "/invitaciones/{id}/qr/": {
-      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
       "get": {
-        "security": [{"bearerAuth": []}],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Descargar imagen QR",
         "responses": {
           "200": {
             "description": "Imagen PNG",
-            "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
           },
-          "403": {"description": "Sin permiso"}
+          "403": {
+            "description": "Se requiere Persona activa"
+          },
+          "401": {
+            "description": "JWT requerido"
+          },
+          "404": {
+            "description": "Invitación inexistente o fuera de alcance"
+          }
         }
       }
     },
     "/invitaciones/{id}/revocar/": {
-      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
       "post": {
-        "security": [{"bearerAuth": []}],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Revocar invitación",
         "responses": {
-          "200": {"description": "Invitación revocada"},
-          "403": {"description": "Sin permiso"},
-          "409": {"description": "Ya usada o revocada"},
-          "410": {"description": "Vencida"}
+          "200": {
+            "description": "Invitación revocada"
+          },
+          "403": {
+            "description": "Sin permiso"
+          },
+          "410": {
+            "description": "Vencida"
+          },
+          "400": {
+            "description": "Ya usada o revocada"
+          },
+          "401": {
+            "description": "JWT requerido"
+          },
+          "404": {
+            "description": "Invitación inexistente o fuera de alcance"
+          }
         }
       }
     },
     "/invitaciones/canjear/": {
       "post": {
         "security": [],
-        "summary": "Canjear invitación públicamente",
+        "summary": "Canjear con el contrato anterior",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {"$ref": "#/components/schemas/Canje"},
-              "example": {"codigo": "codigo-criptografico-de-ejemplo", "punto_acceso": 1}
+              "schema": {
+                "$ref": "#/components/schemas/Canje"
+              },
+              "example": {
+                "codigo": "codigo-criptografico-de-ejemplo",
+                "punto_acceso": 1
+              }
             }
           }
         },
@@ -164,14 +425,149 @@
             "description": "Acceso autorizado",
             "content": {
               "application/json": {
-                "example": {"detail": "Acceso autorizado.", "invitacion": 10, "punto_acceso": 1}
+                "example": {
+                  "detail": "Acceso autorizado.",
+                  "invitacion": 10,
+                  "punto_acceso": 1
+                }
               }
             }
           },
-          "400": {"description": "Puerta incorrecta"},
-          "404": {"description": "Código desconocido"},
-          "409": {"description": "Ya usada o revocada"},
-          "410": {"description": "Vencida"}
+          "400": {
+            "description": "Puerta incorrecta"
+          },
+          "404": {
+            "description": "Código desconocido"
+          },
+          "409": {
+            "description": "Ya usada o revocada"
+          },
+          "410": {
+            "description": "Vencida"
+          },
+          "429": {
+            "description": "Límite de canjes excedido"
+          }
+        }
+      }
+    },
+    "/invitaciones/{id}/duracion/": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "patch": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Ajustar duración desde la emisión conservando el código",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "duracion_minutos"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "duracion_minutos": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440
+                  }
+                }
+              },
+              "example": {
+                "duracion_minutos": 60
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Duración actualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Duración inválida o estado terminal"
+          },
+          "401": {
+            "description": "JWT requerido"
+          },
+          "403": {
+            "description": "Se requiere Persona activa"
+          },
+          "404": {
+            "description": "Invitación inexistente o fuera de alcance"
+          },
+          "410": {
+            "description": "Invitación vencida"
+          }
+        }
+      }
+    },
+    "/accesos/invitacion/": {
+      "post": {
+        "security": [],
+        "summary": "Canjear un código QR y registrar la decisión",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "codigo_qr",
+                  "acceso"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "codigo_qr": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "acceso": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "example": {
+                "codigo_qr": "codigo-de-ejemplo",
+                "acceso": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Intento guardado, resultado permitido o denegado"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "404": {
+            "description": "Punto inexistente"
+          },
+          "429": {
+            "description": "Límite de canjes excedido"
+          }
         }
       }
     }

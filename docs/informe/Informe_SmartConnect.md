@@ -8,7 +8,7 @@ Integrantes: Nicolás Saavedra y Carlos (nombre completo pendiente de confirmaci
 
 Sección y docente pendientes de confirmación. Fecha de revisión técnica: 14 de diciembre de 2026.
 
-Estado de entrega: borrador de revisión con evidencia local. La validación pública depende del despliegue AWS y del cierre de los contratos pendientes.
+Estado de entrega: cierre funcional verificado en SQLite y PostgreSQL local. La validación pública depende del despliegue AWS.
 
 ## 2. Contexto y objetivo
 
@@ -27,12 +27,12 @@ Flujo de producción previsto: cliente HTTPS → Nginx → socket Unix de Gunico
 | Persona y RelacionPersonal | Usuario 0..1 ↔ 0..1 Persona. Identificador de Persona único. Cada relación contiene dos FK a Persona. |
 | Terreno, Vivienda y PuntoAcceso | Cada vivienda y punto tiene un terreno. Terreno tiene un administrador opcional. La vivienda es única por terreno e identificador. El nombre del punto es único por terreno. |
 | AsignacionVivienda y AsignacionTerreno | Cada registro une una Persona con el recurso y tiene estado y fechas. Terreno admite a lo sumo una asignación activa por persona y terreno. |
-| AutorizacionAcceso | Una autorización activa por Persona y PuntoAcceso. `fecha_fin` es opcional y debe ser igual o posterior a `fecha_inicio`. |
+| AutorizacionAcceso | Una autorización activa por Persona, PuntoAcceso y requisito de asignación. `vigente_hasta` es opcional y debe ser igual o posterior a `vigente_desde`. |
 | Credencial y DispositivoAcceso | Credencial vincula Persona con un UID único. Dispositivo tiene identificador único, FK a PuntoAcceso y hash de su clave. |
-| Invitacion y HistorialDuracionTerreno | Invitacion referencia solicitante, invitado y punto, con código único. La auditoría de duración vincula Terreno y Usuario. |
+| Invitacion y HistorialDuracionTerreno | Invitacion referencia solicitante y punto, conserva el nombre del invitado y admite una Persona invitada opcional. El código es único. La auditoría relaciona Terreno y Usuario, y opcionalmente una Invitacion. |
 | IntentoAcceso | Cada fila referencia punto y terreno. Persona, solicitante e invitación son opcionales. Una invitación puede asociarse con varios intentos. |
 
-Las PK del dominio son enteras. La estructura física se crea con migraciones de Django. `accesos.0005` añade `invitacion_id` al historial. El DER v3 y el modelo físico entregados por Carlos corresponden al PR #10. El DER v4 anterior describe la entrega de Clase 4. La revisión conjunta debe actualizar los diagramas y resolver la coexistencia de `AutorizacionAcceso` y `PermisoAcceso` antes de usar un DER final.
+Las PK del dominio son enteras. La estructura física se crea con migraciones de Django. `accesos.0005` añade `invitacion_id` al historial. `accesos.0006` a `0008` y `propiedades.0006` consolidan las autorizaciones. `invitaciones.0003` añade el nombre del invitado y los datos de auditoría. Los diagramas `docs/DER_SmartConnect_final.drawio` y `docs/modelo_fisico.drawio` reflejan 14 entidades y 26 relaciones del esquema integrado.
 
 ## 5. Documentación de endpoints
 
@@ -48,13 +48,15 @@ Las rutas de la siguiente tabla tienen el prefijo `/api/`. Los ejemplos son ilus
 | CRUD `viviendas/` y detalle | Administrar viviendas según rol y terreno. | `{"terreno":1,"tipo":"casa","identificador":"Casa Demo"}`. `201` devuelve vivienda y terreno. |
 | CRUD `puntos-acceso/` y detalle | Administrar puntos según rol y terreno. | `{"terreno":1,"tipo":"puerta","nombre":"Entrada Demo"}`. `201` devuelve ID, terreno y estado. |
 | CRUD `asignaciones-viviendas/` y `asignaciones-terrenos/`, y detalles | Administrar participación residencial y laboral. JWT con ámbito. | `{"persona":3,"vivienda":1,"tipo_participacion":"residente"}` o `{"persona":5,"terreno":1}`. `201` incluye asignación, fechas y estado. |
-| CRUD `permisos-acceso/` y detalle | Gestionar `PermisoAcceso` de propiedades. JWT de gestor según política de Carlos. | `{"persona":5,"punto_acceso":1,"estado":"activo"}`. `201` devuelve permiso. UID y móvil consultan la autorización administrada en Django Admin. |
+| CRUD `permisos-acceso/` y detalle | Gestionar la misma `AutorizacionAcceso` que usan UID y móvil. JWT con ámbito. | `{"persona":5,"punto_acceso":1,"estado":"activo"}`. `201` devuelve la autorización y `requiere_asignacion`. |
 | CRUD `credenciales/` y detalle | Gestionar RFID. Superusuario o administrador con titular en ámbito. | `{"persona":3,"uid":"UID-EJEMPLO","estado":"activa"}`. `201` expone ID, UID y estado. DELETE bloquea la credencial. |
 | CRUD `dispositivos/` y detalle | Gestionar lectores. Superusuario o administrador del punto. | `{"acceso":1,"nombre":"Lector Demo","identificador":"lector-demo","clave":"…"}`. `201` devuelve el dispositivo. DELETE desactiva. |
 | POST `accesos/uid/` | Simular ingreso RFID. Encabezados `X-Device-ID` y `X-Device-Key`. | `{"uid":"SC4-UID-RES","acceso":1}`. `201` devuelve intento, acceso, resultado y motivo. |
 | POST `accesos/movil/` | Simular ingreso por la persona del JWT. | `{"acceso":1}`. `201` devuelve intento, acceso, resultado y motivo. |
 | GET `invitaciones/`, `invitaciones/{id}/` y `invitaciones/{id}/qr/` | Consultar invitaciones y descargar PNG. JWT con alcance. | Parámetro de detalle `id`. `200` devuelve datos de invitación o imagen `image/png`. |
-| POST `invitaciones/crear/` | Emitir un QR. JWT con persona activa y permiso de gestión. | `{"invitado":12,"punto_acceso":1}`. `201` incluye `id`, `codigo_qr`, `link_qr`, `emitida_en` y `expira_en`. |
+| POST `invitaciones/` | Emitir un QR por nombre. JWT con Persona activa y autorización de emisión. | `{"nombre_invitado":"Invitado Demo","acceso":1}`. `201` incluye `id`, `acceso`, `nombre_invitado`, `duracion_minutos`, `vence_en`, `link_qr` y `codigo_qr`. |
+| POST `invitaciones/crear/` | Emitir usando una Persona conocida. Conserva el contrato anterior. | `{"invitado":12,"punto_acceso":1}`. `201` devuelve los datos de invitación. |
+| PATCH `invitaciones/{id}/duracion/` | Ajustar una invitación vigente dentro del alcance. | `{"duracion_minutos":60}`. `200` devuelve el nuevo vencimiento y el mismo código. `410` si venció. |
 | POST `invitaciones/{id}/revocar/` | Revocar una invitación disponible. JWT autorizado. | Sin cuerpo. `200` devuelve `estado: revocada`. `410` si venció y `400` si ya usada o revocada. |
 | PATCH `terrenos/{id}/` | Cambiar la duración de invitaciones del terreno. JWT autorizado. | `{"duracion_invitacion_minutos":45}`. `200` devuelve el valor actualizado. |
 | POST `accesos/invitacion/` | Canje público con límite de frecuencia. | `{"codigo_qr":"…","acceso":1}`. `201 {"intento_id":41,"resultado":"permitido","motivo":"Acceso autorizado.","persona":null,...}`. |
@@ -65,17 +67,17 @@ Las rutas de la siguiente tabla tienen el prefijo `/api/`. Los ejemplos son ilus
 
 JWT identifica la cuenta. El login y el refresh usan SimpleJWT. Móvil obtiene la Persona vinculada a la cuenta. El UID obtiene la Persona de la credencial y exige un lector activo cuyo hash valide y que corresponda al punto solicitado. El código de invitación contiene entropía aleatoria y el canje no requiere usuario.
 
-El superusuario consulta todo el historial. El administrador de terreno consulta registros de su ámbito. Residentes, trabajadores y propietarios administradores ordinarios consultan sus propios registros. El administrador de terreno gestiona RFID de titulares con una asignación vigente de vivienda o terreno en su ámbito. Las personas inactivas pierden el acceso a recursos protegidos por el control de Persona activa. La política de descarga de QR de Carlos incluye propietarios administradores según `puede_gestionar` y requiere revisión conjunta.
+El superusuario consulta todo el historial. El administrador de terreno consulta registros de su ámbito. Residentes, trabajadores y propietarios administradores ordinarios consultan sus propios registros. El administrador de terreno gestiona RFID de titulares con una asignación vigente de vivienda o terreno en su ámbito. Para ver o ajustar una invitación, la cuenta debe ser del solicitante, del administrador del terreno o del superusuario. Un propietario administrador puede emitir su propia invitación si tiene autorización vigente para ese punto.
 
 ## 7. Reglas de negocio e invitaciones
 
-La autorización de UID y móvil depende de Persona y punto activos y una `AutorizacionAcceso` explícita, activa y vigente. Móvil simula cercanía con un punto activo. El invitado de la rama integrada puede ser una Persona sin cuenta. En la emisión se obtiene la duración del terreno, cuyo valor inicial es 30 minutos. Actualmente, al cambiarla se recalculan las invitaciones pendientes vigentes desde la fecha original de emisión y se audita el cambio global.
+La autorización de UID y móvil depende de Persona y punto activos y una `AutorizacionAcceso` explícita, activa y vigente. Si la autorización exige asignación, el servicio comprueba también una asignación vigente de vivienda o terreno. Móvil simula cercanía con un punto activo. Un invitado nuevo puede registrarse solo por nombre. El predeterminado del terreno parte en 30 minutos y sus cambios afectan nuevas emisiones. Ajustar una invitación vigente recalcula su vencimiento desde la emisión, conserva el código y registra actor, fecha y valores anterior y nuevo. El rango se valida entre 1 y 1440 minutos.
 
 Canjear con un punto incorrecto conserva la invitación disponible. Un código desconocido registra un evento sin Persona. El canje válido y el historial se confirman juntos. Una prueba PostgreSQL simultánea comprobó un intento permitido y uno denegado. Las respuestas del canje público omiten identidad y el historial no guarda el código QR completo. Nginx ofrece un límite compartido por IP para el entorno de despliegue previsto.
 
 ## 8. Paginación, ordenamiento y filtros
 
-Las colecciones paginadas devuelven `count`, `next`, `previous` y `results`. El tamaño es 10. En las vistas con `PaginaEstandar`, los campos válidos se declaran por vista. Un prefijo `-` ordena en sentido descendente. Los empates se resuelven por ID. El historial admite `persona`, `acceso`, `medio`, `resultado`, `fecha_desde` y `fecha_hasta`. Se aplica alcance, filtros, orden y página. Propiedades acepta ordenamiento mediante DRF y requiere incluir `id` explícitamente para desempatar al elegir otro campo.
+Las colecciones paginadas devuelven `count`, `next`, `previous` y `results`. El tamaño es 10. En `PaginaEstandar`, los campos válidos se declaran por vista. Un prefijo `-` ordena en sentido descendente. Los empates se resuelven por ID en propiedades, invitaciones y las colecciones de accesos. El historial admite `persona`, `acceso`, `medio`, `resultado`, `fecha_desde` y `fecha_hasta`. Se aplica alcance, filtros, orden y página.
 
 ## 9. Validaciones y errores HTTP
 
@@ -96,7 +98,7 @@ El 14 de diciembre se usó Django APIClient con SQLite independiente recién mig
 | QR permitido | POST `/api/accesos/invitacion/` | Código emitido en la prueba, acceso 1 | 201 permitido | 41 |
 | QR reutilizado | POST `/api/accesos/invitacion/` | Mismo código, acceso 1 | 201 denegado | 42 |
 
-Regresión SQLite: 118 casos, 117 aprobados y 1 omitido por requerir bloqueo de fila. PostgreSQL 17.12 local: migraciones completas y 10 pruebas QR aprobadas, incluidas concurrencia, reversión, duración y revocación. La doble carga verificó filas idénticas en el conjunto revisado, con 102 personas, 101 terrenos, 101 viviendas, 101 puntos y 36 intentos antes de la demostración.
+Regresión SQLite: 122 casos, 121 aprobados y 1 omitido por requerir bloqueo de fila. PostgreSQL 17.12 local: 105 pruebas aprobadas, incluidas autorización UID y móvil, concurrencia QR, reversión, duración y revocación. Se verificó en ambos motores la actualización de datos con identificadores antiguos superpuestos. La doble carga dejó las mismas filas, con 102 personas, 101 terrenos, 101 viviendas, 101 puntos, 6 autorizaciones y 36 intentos antes de la demostración.
 
 ## 11. Despliegue AWS
 
@@ -104,8 +106,8 @@ Regresión SQLite: 118 casos, 117 aprobados y 1 omitido por requerir bloqueo de 
 
 ## 12. Repositorio, hashes y aportes
 
-Repositorio: github.com/Nikitoo999/smartconnect-api. Base común `e94c4f4`. Nicolás implementó Personas, JWT, RFID, móvil, historial, semillas y configuración. Su cierre de fases 8 y 9 está en `33c0e9c`, rama `feature/personas-final` local. Carlos implementó propiedades, asignaciones territoriales, invitaciones y documentación de modelos. Su rama llega a `a32df93`, PR #10 abierto. La integración local `cb23107` conecta invitaciones con el historial y amplía la gestión RFID al trabajador sin vivienda. La publicación de Nicolás requiere autorización.
+Repositorio: github.com/Nikitoo999/smartconnect-api. Base común `e94c4f4`. Nicolás implementó Personas, JWT, RFID, móvil, historial, semillas y configuración. El PR #11 incorporó su rama en `main` mediante `c23950d`. Carlos implementó propiedades, asignaciones territoriales, invitaciones y documentación de modelos en `a32df93`. La integración `cb23107` conectó QR con el historial. El PR #12 permanece en borrador sobre `8099007`. El cierre local `d71032d` contiene la autorización unificada y las reglas QR finales.
 
 ## 13. Limitaciones y correcciones pendientes
 
-La simulación opera sin dispositivos físicos ni geolocalización. El cierre requiere una fuente de autorizaciones acordada, alta QR por nombre mediante la ruta de colección, revisión de visibilidad, ajuste individual de duración, máximo de negocio, auditoría de revocación y reglas de estados terminales. Los diagramas requieren revisión contra el modelo integrado final. La colección sigue el contrato ejecutable local y el guion incluye los pasos pendientes para la defensa pública. La portada, la URL AWS y la evidencia pública completan la entrega final cuando se confirmen.
+La simulación opera sin dispositivos físicos ni geolocalización. La migración conserva los IDs publicados por el CRUD de permisos. Si una autorización directa comparte uno de esos IDs, se reasigna internamente con sus referencias de Django Admin. Una vuelta al esquema anterior exige restaurar el respaldo. El PDF queda como revisión hasta recibir los datos de portada y comprobar URL, certificado, demostración y evidencia pública de AWS.

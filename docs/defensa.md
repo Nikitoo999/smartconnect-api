@@ -14,14 +14,14 @@ Usar Apidog con la URL HTTPS verificada cuando esté disponible. La colección i
 
 1. Mostrar un terreno, su vivienda, un punto y ambas clases de asignación. Distinguir ámbito de administración de vivienda, ámbito de terreno y autorización de acceso.
 2. Crear una invitación, descargar su PNG y canjearla como invitado sin cuenta. Repetir el canje y consultar los dos registros. Mostrar el rechazo por puerta incorrecta con otra invitación y probar luego la puerta correcta.
-3. Explicar duración inicial, cambio de duración y revocación. Mostrar el alcance que tenga la versión desplegada. Presentar resultados de prueba concurrente, con un permiso y una denegación persistidos.
+3. Mostrar el predeterminado del terreno para nuevas emisiones. Ajustar una invitación vigente, comprobar que conserva el código y mostrar la auditoría. Revocar una invitación de ensayo y presentar el resultado concurrente, con un permiso y una denegación persistidos.
 4. Presentar el DER y el modelo físico actualizados. Señalar PK y FK entre Persona, Terreno, PuntoAcceso, Invitacion e IntentoAcceso y explicar la FK opcional del historial.
 
 ## Preguntas técnicas
 
 **¿Un residente puede enviar el ID de otra persona para entrar?** El cuerpo de móvil admite solo `acceso`. Django toma la Persona de la cuenta que identifica el token. UID identifica al titular buscando la credencial tras autenticar al lector.
 
-**¿Una asignación concede ingreso a todos los puntos?** UID y móvil consultan `AutorizacionAcceso` con la persona, punto, estado y vigencia. La asignación gobierna el ámbito de los recursos asociados. La fuente separada de permisos de la rama de propiedades está pendiente de consolidación.
+**¿Una asignación concede ingreso a todos los puntos?** UID y móvil consultan la misma `AutorizacionAcceso` con persona, punto, estado y vigencia. Cuando la autorización exige asignación, el servicio comprueba además una asignación vigente en el terreno.
 
 **¿Qué impide dos canjes exitosos?** PostgreSQL bloquea la fila de la invitación mientras el primer canje cambia su estado y registra el evento. El segundo canje lee el estado usado después de esperar y registra la denegación. La prueba local verificó ambos registros.
 

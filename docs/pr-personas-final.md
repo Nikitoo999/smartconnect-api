@@ -1,6 +1,6 @@
 # Personas, accesos y preparación de producción
 
-Base `main`. Rama propuesta `feature/personas-final`. Commit local de cierre `33c0e9c`. Publicación pendiente de aprobación.
+Registro del PR #11 de `feature/personas-final`, fusionado en `main` en `c23950d`. Commit de cierre de la rama `33c0e9c`.
 
 ## Cambios
 

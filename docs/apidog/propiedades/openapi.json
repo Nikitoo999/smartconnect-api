@@ -82,6 +82,7 @@
       },
       "PermisoAcceso": {
         "type": "object",
+        "description": "Representación HTTP de AutorizacionAcceso, compartida con los flujos UID y móvil.",
         "required": ["persona", "punto_acceso"],
         "properties": {
           "id": {"type": "integer", "readOnly": true},
@@ -93,7 +94,8 @@
             "default": "activo"
           },
           "vigente_desde": {"type": "string", "format": "date-time"},
-          "vigente_hasta": {"type": "string", "format": "date-time", "nullable": true}
+          "vigente_hasta": {"type": "string", "format": "date-time", "nullable": true},
+          "requiere_asignacion": {"type": "boolean", "readOnly": true}
         }
       },
       "Error": {

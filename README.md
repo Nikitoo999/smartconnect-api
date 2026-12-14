@@ -86,7 +86,7 @@ La respuesta incluye el identificador del intento y el resultado. Ejemplo para u
 {"intento_id":26,"persona":{"id":3,"nombre":"Elena Demo 003"},"acceso":{"id":1,"nombre":"Entrada SC4-001"},"resultado":"permitido","motivo":"Persona autorizada"}
 ```
 
-El JWT identifica la cuenta. La API obtiene su Persona vinculada y considera un punto activo como zona cercana en la simulación. El permiso requiere una persona activa y una autorización vigente para ese punto. Ambos extremos del período son inclusivos en UTC. Un fin vacío permite vigencia indefinida. Las autorizaciones se gestionan desde Django Admin.
+El JWT identifica la cuenta. La API obtiene su Persona vinculada y considera un punto activo como zona cercana en la simulación. UID y móvil exigen una persona activa y una autorización vigente para ese punto. Ambos extremos del período son inclusivos en UTC. Un fin vacío permite vigencia indefinida. `/api/permisos-acceso/` y Django Admin gestionan la misma tabla `AutorizacionAcceso`. Al conceder por la API, el ingreso también requiere una asignación vigente al terreno o a una de sus viviendas. Django Admin admite autorizaciones explícitas sin ese requisito.
 
 | HTTP | Significado |
 | --- | --- |
@@ -118,9 +118,13 @@ La colección Apidog de Clase 4 conserva el contrato de esa entrega. Para probar
 
 La rama `integration/smartconnect-final` añade `GET /api/asignaciones-terrenos/` y el CRUD correspondiente. El administrador de terreno puede gestionar RFID para titulares vinculados a sus terrenos mediante una asignación vigente de vivienda o de terreno. UID y móvil siguen evaluando la autorización explícita del punto.
 
-Ejecutar `python manage.py seed_demo --con-semillas-carlos` en una SQLite independiente para cargar un conjunto adicional de propiedades, asignaciones de terreno y dos intentos QR de demostración. Para reproducir el canje, emitir una invitación nueva mediante `POST /api/invitaciones/crear/` con JWT y `{"invitado": 12, "punto_acceso": 1}` ajustando los IDs al entorno. El invitado puede ser una Persona sin cuenta. Usar `GET /api/invitaciones/{id}/qr/` con el JWT autorizado para mostrar la imagen. Enviar `{"codigo_qr": "…", "acceso": 1}` a `POST /api/accesos/invitacion/` sin JWT. Un intento registrado devuelve `201` y la decisión en `resultado`. Consultar el registro por `intento_id` usando el historial autorizado.
+Ejecutar `python manage.py seed_demo --con-semillas-carlos` en una SQLite independiente para cargar un conjunto adicional de propiedades, asignaciones de terreno y dos intentos QR de demostración. Para reproducir el canje, emitir con JWT por `POST /api/invitaciones/` y `{"nombre_invitado": "Invitado Demo", "acceso": 1}`, usando el ID real del punto. La emisión por nombre funciona sin crear una Persona ni una cuenta. `GET /api/invitaciones/{id}/qr/` devuelve el PNG al solicitante, al administrador del terreno o al superusuario. Enviar `{"codigo_qr": "…", "acceso": 1}` a `POST /api/accesos/invitacion/` sin JWT. Un intento registrado devuelve `201` y la decisión en `resultado`. Consultar el registro por `intento_id` con un JWT autorizado.
 
-Importar la [colección de integración](docs/apidog/SmartConnect.Final.postman_collection.json) y seguir el [orden de ejecución](docs/apidog/FINAL.md). El [informe de integración](docs/integracion-final.md) detalla las diferencias de contratos, los diagramas pendientes y el estado de AWS. La URL pública queda pendiente de infraestructura y dominio confirmados. [Guía de despliegue](deploy/README.md)
+La duración predeterminada del terreno es 30 minutos y sus cambios aplican a nuevas emisiones. `PATCH /api/invitaciones/{id}/duracion/` recibe `{"duracion_minutos": 60}` y recalcula el vencimiento desde la emisión, conserva el código y audita el cambio. El rango es de 1 a 1440 minutos. `POST /api/invitaciones/{id}/revocar/` guarda quién revocó y cuándo. Una invitación usada, revocada o vencida queda fuera de ajustes.
+
+Importar la [colección de integración](docs/apidog/SmartConnect.Final.postman_collection.json) y seguir el [orden de ejecución](docs/apidog/FINAL.md). El [informe de integración](docs/integracion-final.md) detalla la transición de datos y el estado de AWS. La URL pública queda pendiente de infraestructura y dominio confirmados. [Guía de despliegue](deploy/README.md)
+
+[DER integrado](docs/DER_SmartConnect_final.drawio) · [Modelo físico PostgreSQL](docs/modelo_fisico.drawio) · [Reglas de negocio](docs/reglas_propiedades.md)
 
 Documentos de cierre. [Informe técnico de revisión](docs/informe/SmartConnect_Informe_Revision.pdf) · [Matriz de cumplimiento](docs/matriz-cumplimiento.md) · [Guion de defensa](docs/defensa.md)
 
@@ -226,4 +230,4 @@ Los `APITestCase` crean sus datos en la base de pruebas de Django. Las solicitud
 
 ## Distribución de responsabilidades y pendientes
 
-Personas aporta personas, relaciones, JWT, permisos, documentación y pruebas de seguridad. Propiedades aporta terrenos, viviendas, puntos de acceso, asignaciones y migraciones. Accesos registra la decisión simulada y conserva su historial. Ambos integrantes revisan la integración y los datos de prueba. Quedan pendientes de coordinación `AsignacionTerreno`, la reconciliación del SQLite histórico y cualquier regla de propietario único o participación única. RFID, credenciales de dispositivos, visitas y apertura física quedan para avances posteriores.
+Nicolás mantiene Personas, JWT, RFID, móvil, historial y despliegue. Carlos aporta propiedades, asignaciones e invitaciones. El sistema opera como simulación académica. Quedan pendientes el despliegue en AWS, la validación por HTTPS, la defensa y, si se desea reutilizar el SQLite histórico, su reconciliación por separado.
