@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from propiedades.models import PuntoAcceso
-from propiedades.permissions import obtener_persona, terrenos_visibles
+from propiedades.permissions import obtener_persona
 from .models import IntentoAcceso, Credencial, DispositivoAcceso
 from .serializers import (
     FiltrosHistorial,
@@ -22,10 +22,9 @@ from .serializers import (
 from .services import registrar_intento, puede_acceder
 from .auth import AutenticacionLector
 from .permissions import (
-    PermisoCredencial,
-    PermisoDispositivoAcceso,
-    es_administrador_terreno,
-    terrenos_de,
+    PermisoGestionLectores,
+    puntos_gestionables,
+    titulares_gestionables,
 )
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from config.pagination import PaginaEstandar
@@ -83,26 +82,23 @@ class CredencialViewSet(viewsets.ModelViewSet):
     authentication_classes = [JWTAuthentication]
     permission_classes = [
         IsAuthenticated,
-        PermisoCredencial,
+        PermisoGestionLectores,
     ]
 
     def get_queryset(self):
-        qs = Credencial.objects.all().order_by("-fecha_creacion", "-id")
-        usuario = self.request.user
-        if usuario.is_superuser:
-            return qs
-        if not es_administrador_terreno(usuario):
-            return qs.none()
-        # Filtrar por alcance de terrenos administrados (sin AsignacionTerreno de Carlos,
-        # se usa AsignacionVivienda para inferir el alcance; si no existe, devolver none)
-        try:
-            from propiedades.models import AsignacionVivienda
-            personas_en_alcance = AsignacionVivienda.objects.filter(
-                activa=True,
-            ).values_list("persona_id", flat=True).distinct()
-            return qs.filter(persona_id__in=personas_en_alcance)
-        except ImportError:
-            return qs.none()
+        return self.queryset.filter(persona__in=titulares_gestionables(self.request.user))
+
+    def perform_create(self, serializer):
+        self.guardar_credencial(serializer)
+
+    def perform_update(self, serializer):
+        self.guardar_credencial(serializer)
+
+    def guardar_credencial(self, serializer):
+        persona = serializer.validated_data.get("persona")
+        if persona and not titulares_gestionables(self.request.user).filter(pk=persona.pk).exists():
+            raise PermissionDenied("La persona está fuera de los terrenos administrados.")
+        serializer.save()
 
     def perform_destroy(self, instance):
         # Preferir desactivación sobre eliminación para preservar trazabilidad
@@ -117,17 +113,23 @@ class DispositivoAccesoViewSet(viewsets.ModelViewSet):
     authentication_classes = [JWTAuthentication]
     permission_classes = [
         IsAuthenticated,
-        PermisoDispositivoAcceso,
+        PermisoGestionLectores,
     ]
 
     def get_queryset(self):
-        qs = DispositivoAcceso.objects.all().order_by("-fecha_creacion", "-id")
-        usuario = self.request.user
-        if usuario.is_superuser:
-            return qs
-        if not es_administrador_terreno(usuario):
-            return qs.none()
-        return qs.filter(acceso__terreno_id__in=terrenos_de(usuario).values_list("id", flat=True))
+        return self.queryset.filter(acceso__in=puntos_gestionables(self.request.user))
+
+    def perform_create(self, serializer):
+        self.guardar_dispositivo(serializer)
+
+    def perform_update(self, serializer):
+        self.guardar_dispositivo(serializer)
+
+    def guardar_dispositivo(self, serializer):
+        acceso = serializer.validated_data.get("acceso")
+        if acceso and not puntos_gestionables(self.request.user).filter(pk=acceso.pk).exists():
+            raise PermissionDenied("El acceso está fuera de los terrenos administrados.")
+        serializer.save()
 
     def perform_destroy(self, instance):
         # Preferir desactivación sobre eliminación para preservar trazabilidad

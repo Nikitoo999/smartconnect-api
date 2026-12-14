@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.contrib.auth.hashers import make_password, check_password
@@ -111,15 +112,20 @@ class Credencial(models.Model):
             models.Index(fields=["persona", "estado"]),
         ]
 
+    @staticmethod
+    def normalizar_uid(uid):
+        return uid.strip().upper()
+
     def save(self, *args, **kwargs):
-        if self.uid:
-            self.uid = self.uid.strip().upper()
+        self.uid = self.normalizar_uid(self.uid or "")
+        if not self.uid or len(self.uid) > 100:
+            raise ValidationError({"uid": "El UID debe tener entre 1 y 100 caracteres."})
         super().save(*args, **kwargs)
 
     def clean(self):
-        from django.core.exceptions import ValidationError
-        if not self.uid or not self.uid.strip():
-            raise ValidationError({"uid": "El UID no puede estar vacío."})
+        self.uid = self.normalizar_uid(self.uid or "")
+        if not self.uid or len(self.uid) > 100:
+            raise ValidationError({"uid": "El UID debe tener entre 1 y 100 caracteres."})
         super().clean()
 
     def __str__(self):

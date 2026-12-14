@@ -25,23 +25,19 @@ class AutenticacionLector(BaseAuthentication):
         device_id = request.META.get("HTTP_X_DEVICE_ID")
         device_key = request.META.get("HTTP_X_DEVICE_KEY")
 
+        error = "Autenticación de lector ausente o inválida."
         if not device_id or not device_key:
-            raise AuthenticationFailed(
-                "Autenticación de lector ausente o inválida."
-            )
+            raise AuthenticationFailed(error)
 
         try:
             dispositivo = DispositivoAcceso.objects.select_related("acceso").get(
                 identificador=device_id
             )
         except DispositivoAcceso.DoesNotExist:
-            raise AuthenticationFailed("Dispositivo no encontrado.")
+            raise AuthenticationFailed(error)
 
-        if not dispositivo.activo:
-            raise AuthenticationFailed("Dispositivo inactivo.")
-
-        if not dispositivo.verificar_clave(device_key):
-            raise AuthenticationFailed("Clave de dispositivo incorrecta.")
+        if not dispositivo.activo or not dispositivo.verificar_clave(device_key):
+            raise AuthenticationFailed(error)
 
         if not dispositivo.acceso.activo:
             raise AuthenticationFailed("Punto de acceso deshabilitado.")

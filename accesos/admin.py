@@ -1,7 +1,9 @@
+from django import forms
 from django.contrib import admin
 
 from propiedades.permissions import obtener_persona
 from .models import AutorizacionAcceso, IntentoAcceso, Credencial, DispositivoAcceso
+from .permissions import puntos_gestionables, titulares_gestionables
 
 
 @admin.register(AutorizacionAcceso)
@@ -43,27 +45,41 @@ class CredencialAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
-        if request.user.is_superuser:
-            return qs
-        persona = obtener_persona(request.user)
-        if persona is None:
-            return qs.none()
-        try:
-            from propiedades.models import AsignacionVivienda
-            personas_en_alcance = AsignacionVivienda.objects.filter(
-                activa=True,
-            ).values_list("persona_id", flat=True).distinct()
-            return qs.filter(persona_id__in=personas_en_alcance)
-        except ImportError:
-            return qs.none()
+        return qs.filter(persona__in=titulares_gestionables(request.user))
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "persona":
+            kwargs["queryset"] = titulares_gestionables(request.user)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def has_delete_permission(self, request, obj=None):
         # Preferir desactivación sobre eliminación
         return False
 
 
+class DispositivoAccesoForm(forms.ModelForm):
+    clave = forms.CharField(required=False, widget=forms.PasswordInput, strip=False)
+
+    class Meta:
+        model = DispositivoAcceso
+        exclude = ("clave_hash",)
+
+    def clean_clave(self):
+        clave = self.cleaned_data["clave"]
+        if not clave.strip() and (clave or self.instance._state.adding):
+            raise forms.ValidationError("Introduce una clave para el dispositivo.")
+        return clave
+
+    def save(self, commit=True):
+        clave = self.cleaned_data["clave"]
+        if clave:
+            self.instance.set_clave(clave)
+        return super().save(commit=commit)
+
+
 @admin.register(DispositivoAcceso)
 class DispositivoAccesoAdmin(admin.ModelAdmin):
+    form = DispositivoAccesoForm
     list_display = ("nombre", "identificador", "acceso", "activo", "fecha_creacion")
     list_filter = ("activo", "fecha_creacion")
     search_fields = ("nombre", "identificador", "acceso__nombre")
@@ -71,19 +87,12 @@ class DispositivoAccesoAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
-        if request.user.is_superuser:
-            return qs
-        persona = obtener_persona(request.user)
-        if persona is None:
-            return qs.none()
-        try:
-            from propiedades.models import AsignacionVivienda
-            terrenos_en_alcance = AsignacionVivienda.objects.filter(
-                activa=True,
-            ).values_list("vivienda__terreno_id", flat=True).distinct()
-            return qs.filter(acceso__terreno_id__in=terrenos_en_alcance)
-        except ImportError:
-            return qs.none()
+        return qs.filter(acceso__in=puntos_gestionables(request.user))
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "acceso":
+            kwargs["queryset"] = puntos_gestionables(request.user)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def has_delete_permission(self, request, obj=None):
         # Preferir desactivación sobre eliminación

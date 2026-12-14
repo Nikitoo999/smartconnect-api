@@ -4,7 +4,6 @@ import re
 from rest_framework import serializers
 
 from .models import IntentoAcceso, Credencial, DispositivoAcceso
-from personas.models import Persona
 
 
 class EntradaEstricta(serializers.Serializer):
@@ -90,9 +89,9 @@ class CredencialSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "fecha_creacion", "fecha_actualizacion"]
 
     def validate_uid(self, value):
-        limpio = value.strip().upper() if value else value
-        if not limpio:
-            raise serializers.ValidationError("El UID no puede estar vacío.")
+        limpio = Credencial.normalizar_uid(value)
+        if not limpio or len(limpio) > 100:
+            raise serializers.ValidationError("El UID debe tener entre 1 y 100 caracteres.")
         qs = Credencial.objects.filter(uid=limpio)
         if self.instance is not None:
             qs = qs.exclude(pk=self.instance.pk)
@@ -118,7 +117,7 @@ class DispositivoAccesoSerializer(serializers.ModelSerializer):
     acceso_terreno = serializers.CharField(
         source="acceso.terreno.nombre", read_only=True
     )
-    clave = serializers.CharField(write_only=True, required=False)
+    clave = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
 
     class Meta:
         model = DispositivoAcceso
@@ -129,13 +128,12 @@ class DispositivoAccesoSerializer(serializers.ModelSerializer):
             "acceso",
             "acceso_nombre",
             "acceso_terreno",
-            "clave_hash",
             "clave",
             "activo",
             "fecha_creacion",
             "fecha_actualizacion",
         ]
-        read_only_fields = ["id", "clave_hash", "fecha_creacion", "fecha_actualizacion"]
+        read_only_fields = ["id", "fecha_creacion", "fecha_actualizacion"]
 
     def validate_nombre(self, value):
         limpio = value.strip() if value else value
@@ -160,32 +158,27 @@ class DispositivoAccesoSerializer(serializers.ModelSerializer):
             )
         return limpio
 
-    def validate_clave_hash(self, value):
-        if value:
-            raise serializers.ValidationError(
-                "No se puede proporcionar el hash de la clave directamente."
-            )
+    def validate_clave(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("La clave no puede estar vacía.")
         return value
 
+    def validate(self, datos):
+        if "clave_hash" in self.initial_data:
+            raise serializers.ValidationError({"clave_hash": "Campo no permitido."})
+        if self.instance is None and "clave" not in datos:
+            raise serializers.ValidationError({"clave": "La clave es obligatoria."})
+        return datos
+
     def create(self, validated_data):
-        clave_raw = validated_data.pop("clave", None)
+        clave = validated_data.pop("clave")
         dispositivo = DispositivoAcceso(**validated_data)
-        if clave_raw:
-            dispositivo.set_clave(clave_raw)
-        else:
-            dispositivo.set_clave(DispositivoAcceso._meta.get_field("clave_hash").default)
+        dispositivo.set_clave(clave)
         dispositivo.save()
         return dispositivo
 
     def update(self, instance, validated_data):
-        clave_raw = validated_data.pop("clave", None)
-        dispositivo = super().update(instance, validated_data)
-        if clave_raw is not None:
-            dispositivo.set_clave(clave_raw)
-            dispositivo.save(update_fields=["clave_hash", "fecha_actualizacion"])
-        return dispositivo
-
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        data.pop("clave_hash", None)
-        return data
+        clave = validated_data.pop("clave", None)
+        if clave is not None:
+            instance.set_clave(clave)
+        return super().update(instance, validated_data)
