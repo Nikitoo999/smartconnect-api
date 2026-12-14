@@ -54,16 +54,23 @@ class IntentoSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class SolicitudUID(EntradaEstricta):
+class IDAcceso(serializers.IntegerField):
+    def to_internal_value(self, data):
+        if type(data) is not int:
+            raise serializers.ValidationError("Usa un número entero.")
+        return super().to_internal_value(data)
+
+
+class SolicitudAcceso(EntradaEstricta):
+    acceso = IDAcceso(min_value=1, max_value=2**63 - 1)
+
+
+class SolicitudUID(SolicitudAcceso):
     uid = serializers.CharField()
-    acceso = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
 
     def to_internal_value(self, data):
-        if isinstance(data, Mapping):
-            if "uid" in data and not isinstance(data["uid"], str):
-                raise serializers.ValidationError({"uid": "Usa una cadena de texto."})
-            if "acceso" in data and type(data["acceso"]) is not int:
-                raise serializers.ValidationError({"acceso": "Usa un número entero."})
+        if isinstance(data, Mapping) and "uid" in data and not isinstance(data["uid"], str):
+            raise serializers.ValidationError({"uid": "Usa una cadena de texto."})
         return super().to_internal_value(data)
 
     def validate_uid(self, value):

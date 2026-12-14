@@ -66,43 +66,45 @@ Las ocho cuentas usan la clave elegida en la primera carga. Django guarda su has
 
 ### Registrar un intento
 
-Obtener el JWT con `POST /api/token/` y las credenciales locales. Enviar `Authorization: Bearer {{token}}` y `Content-Type: application/json` a `POST /api/intentos-acceso/`. El único campo de entrada es el identificador del punto. Ejemplo para una base donde la entrada principal tiene ID 1.
+Obtener el JWT con `POST /api/token/` y las credenciales locales. Enviar `Authorization: Bearer {{token}}` y `Content-Type: application/json` a `POST /api/accesos/movil/`. El único campo de entrada es el identificador del punto. Ejemplo para una base donde la entrada principal tiene ID 1.
 
 ```json
 {"acceso": 1}
 ```
 
-La respuesta contiene el registro persistido. Ejemplo de la comprobación local con el residente.
+La respuesta incluye el identificador del intento y el resultado. Ejemplo para un residente autorizado.
 
 ```json
-{"id":26,"persona":3,"acceso":1,"terreno":1,"fecha":"2026-12-03T01:20:22.455004Z","resultado":"permitido","motivo":"Autorización vigente"}
+{"intento_id":26,"persona":{"id":3,"nombre":"Elena Demo 003"},"acceso":{"id":1,"nombre":"Entrada SC4-001"},"resultado":"permitido","motivo":"Persona autorizada"}
 ```
 
-El JWT identifica la cuenta. La API obtiene su Persona activa, verifica el estado del punto y busca una autorización activa para ese par persona–punto. Ambos extremos del período son inclusivos en UTC. Un fin vacío permite vigencia indefinida. Solo puede haber una autorización marcada activa por par. Para renovarla se puede ajustar su período o desactivar la anterior. Las autorizaciones se gestionan desde Django Admin con los permisos de modelo correspondientes.
+El JWT identifica la cuenta. La API obtiene su Persona vinculada y considera un punto activo como zona cercana en la simulación. El permiso requiere una persona activa y una autorización vigente para ese punto. Ambos extremos del período son inclusivos en UTC. Un fin vacío permite vigencia indefinida. Las autorizaciones se gestionan desde Django Admin.
 
 | HTTP | Significado |
 | --- | --- |
 | 201 | Intento guardado. Leer `resultado` para conocer la decisión simulada |
 | 400 | JSON, campos o filtros inválidos |
 | 401 | JWT ausente, vencido o inválido |
-| 403 | Se requiere una Persona activa para registrar el intento o para la consulta ordinaria |
+| 403 | Cuenta sin Persona vinculada para el acceso móvil o sin Persona activa para una consulta ordinaria del historial |
 | 404 | Punto inexistente, página inexistente o ruta de detalle de intento inexistente |
-| 405 | Método de modificación o eliminación sobre la colección |
+| 405 | Método de escritura sobre el historial |
 
 ### Consultar el historial
 
-`GET /api/intentos-acceso/` devuelve los intentos de todos los terrenos que la persona administra. Para quienes no administran terrenos, devuelve los intentos propios. El propietario administrador de vivienda conserva el alcance personal. Conforme a la convención del proyecto, el superusuario puede leer el historial global incluso sin Persona. Para registrar un intento se le aplican los mismos requisitos de identidad y autorización física que a cualquier cuenta.
+`GET /api/intentos-acceso/` lista los intentos y `GET /api/intentos-acceso/{id}/` consulta su detalle. El administrador de terreno consulta los eventos de sus terrenos. Para quienes no administran terrenos, la API devuelve los intentos propios. El propietario administrador de vivienda conserva el alcance personal. El superusuario consulta el historial global incluso sin Persona.
 
 | Parámetro | Valores |
 | --- | --- |
 | `persona`, `acceso` | ID entero positivo |
 | `resultado` | `permitido` o `denegado` |
+| `medio` | `uid`, `movil`, `qr` o `legado` |
 | `fecha_desde`, `fecha_hasta` | Día UTC inclusivo en formato AAAA-MM-DD |
 | `page` | Página, comenzando en 1 |
+| `ordering` | Ascendente con el nombre del campo, descendente con prefijo `-` |
 
-Ejemplo combinado: `GET /api/intentos-acceso/?resultado=denegado&acceso=1&fecha_desde=2026-12-01&page=1`. Los filtros se intersectan con el alcance. Una búsqueda ajena devuelve 200 con `count: 0` y `results: []`. Cada página contiene hasta diez registros, del más reciente al más antiguo y con ID descendente en empates. `count` es el total filtrado. Seguir `next` y `previous` conserva la consulta. Esta paginación es exclusiva del historial.
+Ejemplo combinado: `GET /api/intentos-acceso/?resultado=denegado&acceso=1&fecha_desde=2026-12-01&page=1`. Los filtros se intersectan con el alcance. Una búsqueda ajena devuelve 200 con `count: 0` y `results: []`. Cada página contiene hasta diez registros. El orden predeterminado del historial es fecha descendente, con ID descendente en empates. `next` y `previous` conservan la consulta. [Contratos de acceso y paginación](docs/contratos-accesos.md)
 
-Para la presentación, importar la colección de Clase 4 en Apidog como Postman Collection v2.1 y completar el entorno privado según la [secuencia de pruebas manuales](docs/apidog/PRUEBAS.md).
+La colección Apidog de Clase 4 conserva el contrato de esa entrega. Para probar el acceso móvil en esta rama, usar la ruta y el cuerpo documentados arriba.
 
 ## SQLite existente y reconciliación pendiente
 

@@ -11,7 +11,7 @@ y `propiedades/` / `invitaciones/`.
 | Aplicaciones | `personas/`, `accesos/` | `propiedades/`, `invitaciones/` |
 | Modelos de acceso | `Persona`, `RelacionPersonal`, `AutorizacionAcceso`, `IntentoAcceso`, `Credencial`, `DispositivoAcceso` | `Terreno`, `Vivienda`, `PuntoAcceso`, `AsignacionVivienda`, `AsignacionTerreno`, `Invitacion` |
 | Servicios | `puede_acceder(persona, acceso)`, `registrar_intento(...)` | `canjear_invitacion(codigo_qr, acceso)` pendiente de integración |
-| Endpoints | `/api/intentos-acceso/`, `/api/intentos-acceso/{id}/`, `/api/accesos/uid/`, `/api/credenciales/`, `/api/dispositivos/` | QR, invitaciones, asignaciones de terreno |
+| Endpoints | `/api/intentos-acceso/`, `/api/intentos-acceso/{id}/`, `/api/accesos/uid/`, `/api/accesos/movil/`, `/api/credenciales/`, `/api/dispositivos/` | QR, invitaciones, asignaciones de terreno |
 | Migraciones | `personas/`, `accesos/` | `propiedades/`, `invitaciones/` |
 | Semillas | `seed_personas`, comandos de credenciales/dispositivos | `seed_propiedades`, escenarios de trabajadores e invitaciones |
 | AWS | Despliegue general, configuración, evidencias | — |
@@ -168,7 +168,7 @@ def canjear_invitacion(codigo_qr, acceso) -> dict:
 | 403 | Operación de gestión no autorizada | Usuario sin permisos, Operador fuera de alcance, persona inactiva |
 | 404 | Recurso inexistente | Punto de acceso no existe, persona no existe, página inexistente |
 | 405 | Método fuera del contrato | Escrituras por CRUD sobre el historial |
-| 415 | Tipo de contenido incompatible | Solicitud UID con un cuerpo que no es JSON |
+| 415 | Tipo de contenido incompatible | Solicitud UID o móvil con un cuerpo que no es JSON |
 
 ### 7.1 Historial
 
@@ -221,24 +221,49 @@ El estado del punto tiene prioridad sobre el estado de la credencial una vez val
 
 Las respuestas UID denegadas devuelven `persona: null`. El historial conserva la persona si pudo identificarla.
 
+### 7.4 Acceso móvil
+
+`POST /api/accesos/movil/` exige `Authorization: Bearer <JWT>` y un cuerpo JSON con el identificador entero positivo del punto, por ejemplo `{"acceso": 1}`. La persona se obtiene de la cuenta autenticada. El servidor asigna el medio `movil` y usa `puede_acceder` y `registrar_intento` para decidir y registrar.
+
+La regla de cercanía simulada considera un punto registrado y activo como una zona virtual accesible para la evaluación. El servidor usa el estado del punto en la base y luego exige autorización explícita y vigente para esa persona y ese punto, incluso si es una persona sin vivienda asignada. La simulación prescinde de GPS, RFID y lectores.
+
+| Caso | HTTP | Registro |
+|------|------|----------|
+| Persona activa y autorización vigente para el punto activo | 201 | Permitido, `Persona autorizada` |
+| Persona vinculada inactiva | 201 | Denegado, `Persona inactiva` |
+| Autorización ausente, vencida, futura o desactivada | 201 | Denegado, `No existe una autorización vigente` |
+| Punto deshabilitado | 201 | Denegado, `Punto de acceso deshabilitado` si la persona está activa |
+| JSON mal formado, acceso inválido o campos adicionales | 400 | Sin registro |
+| JWT ausente o inválido | 401 | Sin registro |
+| Cuenta autenticada sin persona vinculada | 403 | Sin registro |
+| Punto inexistente | 404 | Sin registro |
+
+Usa el mismo formato de respuesta que UID. Un intento denegado devuelve `persona: null` en la respuesta móvil y conserva la persona vinculada en el historial sujeto a sus permisos de consulta. El intento registra una decisión simulada de ingreso.
+
 ## 8. Contrato de paginación
 
 **Responsable:** Nicolás (`config/pagination.py`).
 
-**Configuración del historial**
+Las colecciones de Personas, Relaciones Personales, Credenciales, Dispositivos e Historial devuelven `count`, `next`, `previous` y `results`. El ordenamiento se aplica sobre el conjunto de registros ya autorizado y filtrado, antes de dividirlo en páginas.
 
 | Parámetro | Valor | Descripción |
 |-----------|-------|-------------|
-| Tamaño de página | 10 registros | Configurable por vista |
+| Tamaño de página | 10 registros | Fijo |
 | Parámetro de página | `page` | Comenzando en 1 |
-| Orden | `fecha` descendente, `id` descendente | Desempate estable |
-| Filtros | `persona`, `acceso`, `medio`, `resultado`, `fecha_desde`, `fecha_hasta` | Fechas inclusivas en formato AAAA-MM-DD |
+| Orden | `ordering` | Ascendente con el nombre del campo y descendente con prefijo `-` |
+| Filtros del historial | `persona`, `acceso`, `medio`, `resultado`, `fecha_desde`, `fecha_hasta` | Fechas inclusivas en formato AAAA-MM-DD |
 
-**Regla de aplicación:**
+| Colección | Campos de `ordering` | Por defecto |
+|-----------|-----------------------|-------------|
+| `/api/personas/` | `id`, `identificador`, `nombre`, `apellido`, `fecha_registro` | `id` |
+| `/api/relaciones-personales/` | `id`, `tipo_relacion`, `activa` | `id` |
+| `/api/credenciales/` | `id`, `uid`, `estado`, `fecha_creacion`, `fecha_actualizacion` | `-fecha_creacion,-id` |
+| `/api/dispositivos/` | `id`, `nombre`, `identificador`, `activo`, `fecha_creacion`, `fecha_actualizacion` | `-fecha_creacion,-id` |
+| `/api/intentos-acceso/` | `id`, `fecha`, `medio`, `resultado` | `-fecha,-id` |
 
-Los permisos se aplican **antes** del filtrado, ordenamiento y paginación. Un usuario nunca puede ampliar su alcance mediante filtros.
+Usa comas para ordenar por varios campos. Cuando se omite `id`, la API lo agrega al final con la dirección del último campo. Por ejemplo, `?ordering=fecha&page=2` aplica `fecha,id`, mientras que `?ordering=-fecha,id` usa fecha descendente e ID ascendente en empates. Un campo fuera de la lista o un valor vacío o repetido devuelve `400`. `next` y `previous` conservan los filtros y el orden.
 
-Carlos utilizará esta configuración en sus propias aplicaciones sin modificar los archivos de Nicolás.
+Para adoptar la configuración en una vista de Carlos, importar `PaginaEstandar` desde `config.pagination`, asignar `pagination_class = PaginaEstandar` y declarar, por ejemplo, `ordering_fields = ("id", "nombre")` y `ordering = ("nombre", "id")`. La vista sigue aplicando su alcance en `get_queryset()` antes de paginar. Los campos de orden deben pertenecer al modelo de esa vista.
 
 ## 9. Contrato de semillas
 

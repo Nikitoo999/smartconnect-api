@@ -68,3 +68,29 @@ class AlcanceGestionTests(APITestCase):
         edicion = DispositivoAccesoForm(data=datos, instance=lector)
         self.assertTrue(edicion.is_valid(), edicion.errors)
         self.assertTrue(edicion.save().verificar_clave("clave-de-prueba"))
+
+    def test_paginacion_y_orden_de_gestion_respetan_alcance(self):
+        clave = "clave-de-prueba"
+        ajeno = DispositivoAcceso(nombre="Ajeno", identificador="ajeno", acceso=self.entrada_ajena)
+        ajeno.set_clave(clave)
+        ajeno.save()
+        for numero in range(11):
+            Credencial.objects.create(persona=self.credencial.persona, uid=f"PAG-{numero:02d}")
+            lector = DispositivoAcceso(nombre="Lector", identificador=f"pag-{numero:02d}", acceso=self.entrada)
+            lector.set_clave(clave)
+            lector.save()
+
+        for ruta, filas, orden, total in (
+            ("/api/credenciales/", Credencial.objects.filter(persona=self.credencial.persona), "uid", 12),
+            ("/api/dispositivos/", DispositivoAcceso.objects.filter(acceso=self.entrada), "nombre", 11),
+        ):
+            with self.subTest(ruta=ruta):
+                primera = self.client.get(ruta, {"ordering": orden})
+                self.assertEqual(primera.status_code, 200, primera.data)
+                segunda = self.client.get(primera.data["next"])
+                self.assertEqual(segunda.status_code, 200, segunda.data)
+                self.assertEqual(primera.data["count"], total)
+                self.assertEqual(len(primera.data["results"]), 10)
+                ids = [r["id"] for pagina in (primera, segunda) for r in pagina.data["results"]]
+                self.assertEqual(ids, list(filas.order_by(orden, "id").values_list("id", flat=True)))
+                self.assertEqual(self.client.get(ruta, {"ordering": "-clave_hash"}).status_code, 400)

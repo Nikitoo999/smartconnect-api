@@ -184,11 +184,47 @@ class AccesoTests(APITestCase):
         self.assertEqual(self.client.get(self.ruta, {"fecha_hasta": str(timezone.localdate()-timedelta(days=1))}
                                          ).data["count"], 1)
 
+    def test_orden_explicito_con_desempate_y_alcance_en_dos_paginas(self):
+        self.login("admin_a")
+        filas = IntentoAcceso.objects.filter(acceso=self.a)
+        filas.update(fecha=timezone.now())
+        for orden, campos in (
+            ("fecha", ("fecha", "id")),
+            ("-fecha", ("-fecha", "-id")),
+            ("-fecha,id", ("-fecha", "id")),
+        ):
+            with self.subTest(orden=orden):
+                primera = self.client.get(self.ruta, {"ordering": orden, "medio": "legado"})
+                self.assertEqual(primera.status_code, 200, primera.data)
+                segunda = self.client.get(primera.data["next"])
+                self.assertEqual(segunda.status_code, 200, segunda.data)
+                self.assertEqual(segunda.data["count"], 24)
+                self.assertEqual(parse_qs(urlsplit(primera.data["next"]).query)["ordering"], [orden])
+                ids = [fila["id"] for pagina in (primera, segunda) for fila in pagina.data["results"]]
+                self.assertEqual(ids, list(filas.order_by(*campos).values_list("id", flat=True)[:20]))
+        ajeno = self.client.get(self.ruta, {"acceso": self.b.pk, "ordering": "fecha"})
+        self.assertEqual(ajeno.data["count"], 0)
+
+    def test_intento_sin_persona_solo_visible_por_alcance_administrativo(self):
+        fila = registrar_intento(acceso=self.a, medio="uid", resultado="denegado", motivo="UID desconocido")
+        detalle = f"{self.ruta}{fila.pk}/"
+        for rol, codigo in (("admin_a", 200), ("admin_b", 404), ("residente", 404), ("propietario", 404)):
+            with self.subTest(rol=rol):
+                self.login(rol)
+                self.assertEqual(self.client.get(detalle).status_code, codigo)
+                listado = self.client.get(self.ruta, {"medio": "uid", "ordering": "id"})
+                self.assertEqual([r["id"] for r in listado.data["results"]], [fila.pk] if codigo == 200 else [])
+        usuario = self.login("sin_persona")
+        usuario.is_superuser = True
+        usuario.save()
+        self.assertIsNone(self.client.get(detalle).data["persona"])
+
     def test_filtros_invalidos_e_inmutabilidad(self):
         self.login("residente")
         for query in ("resultado=otro", "persona=x", "acceso=-1", "fecha_desde=2026-02-30", "fecha_desde=2026-2-1",
                       "fecha_hasta=hoy", "persona__gte=0", "persona=1&persona=2",
-                      "fecha_desde=2026-02-02&fecha_hasta=2026-02-01"):
+                      "fecha_desde=2026-02-02&fecha_hasta=2026-02-01", "ordering=persona__correo",
+                      "ordering=fecha,-fecha", "ordering=fecha&ordering=id", "ordering=", "ordering=fecha,"):
             self.assertEqual(self.client.get(self.ruta+"?"+query).status_code, 400, query)
         fila = IntentoAcceso.objects.first()
         for metodo in (self.client.post, self.client.put, self.client.patch, self.client.delete):
@@ -773,4 +809,125 @@ class AccesoUIDTests(APITestCase):
     def test_servicio_rechaza_decisiones_incompletas(self):
         with self.assertRaises(ValueError):
             registrar_intento(self.persona_autorizada, self.punto, medio="uid", resultado="permitido")
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+
+class AccesoMovilTests(APITestCase):
+    ruta = "/api/accesos/movil/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = get_user_model().objects.create_user("movil")
+        cls.sin_persona = get_user_model().objects.create_user("movil_sin_persona")
+        cls.persona = Persona.objects.create(
+            usuario=cls.usuario, identificador="MOV-001", nombre="Persona", apellido="Móvil",
+            fecha_nacimiento="1990-01-01",
+        )
+        cls.terreno = Terreno.objects.create(nombre="Terreno móvil")
+        cls.acceso = PuntoAcceso.objects.create(terreno=cls.terreno, nombre="Entrada móvil", tipo="puerta")
+        cls.autorizacion = AutorizacionAcceso.objects.create(persona=cls.persona, acceso=cls.acceso)
+
+    def setUp(self):
+        self.autenticar(self.usuario)
+
+    def autenticar(self, usuario):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(usuario)}")
+
+    def enviar(self, **campos):
+        return self.client.post(self.ruta, {"acceso": self.acceso.pk, **campos}, format="json")
+
+    def verificar_intento(self, respuesta, resultado, motivo):
+        self.assertEqual(respuesta.status_code, 201, respuesta.data)
+        self.assertEqual(IntentoAcceso.objects.count(), 1)
+        intento = IntentoAcceso.objects.get()
+        datos_persona = {"id": self.persona.pk, "nombre": str(self.persona)} if resultado == "permitido" else None
+        self.assertEqual(respuesta.data, {
+            "intento_id": intento.pk,
+            "resultado": resultado,
+            "motivo": motivo,
+            "persona": datos_persona,
+            "acceso": {"id": self.acceso.pk, "nombre": self.acceso.nombre},
+        })
+        self.assertEqual((intento.persona, intento.acceso, intento.terreno), (self.persona, self.acceso, self.terreno))
+        self.assertEqual((intento.medio, intento.resultado, intento.motivo), ("movil", resultado, motivo))
+        return intento
+
+    def test_persona_autorizada_con_vivienda(self):
+        vivienda = Vivienda.objects.create(terreno=self.terreno, tipo="casa", identificador="Casa móvil")
+        AsignacionVivienda.objects.create(persona=self.persona, vivienda=vivienda, tipo_participacion="residente")
+        antes = timezone.now()
+        intento = self.verificar_intento(self.enviar(), "permitido", "Persona autorizada")
+        self.assertLessEqual(antes, intento.fecha)
+        self.assertLessEqual(intento.fecha, timezone.now())
+
+    def test_persona_autorizada_sin_vivienda_aparece_en_historial(self):
+        self.assertFalse(self.persona.asignaciones_vivienda.exists())
+        self.assertFalse(Credencial.objects.exists())
+        self.assertFalse(DispositivoAcceso.objects.exists())
+        intento = self.verificar_intento(self.enviar(), "permitido", "Persona autorizada")
+        legado = registrar_intento(self.persona, self.acceso)
+        ruta = "/api/intentos-acceso/"
+        res = self.client.get(f"{ruta}{intento.pk}/")
+        self.assertEqual((res.status_code, res.data["medio"]), (200, "movil"))
+        for medio, fila in (("movil", intento), ("legado", legado)):
+            res = self.client.get(ruta, {"medio": medio})
+            self.assertEqual([(r["id"], r["medio"]) for r in res.data["results"]], [(fila.pk, medio)])
+
+    def test_persona_sin_autorizacion(self):
+        self.autorizacion.delete()
+        self.verificar_intento(self.enviar(), "denegado", "No existe una autorización vigente")
+
+    def test_persona_inactiva(self):
+        self.persona.activo = False
+        self.persona.save(update_fields=["activo"])
+        self.verificar_intento(self.enviar(), "denegado", "Persona inactiva")
+
+    def test_autorizacion_vencida_futura_o_desactivada(self):
+        hoy = timezone.localdate()
+        for inicio, fin, activa in (
+            (hoy - timedelta(days=1), hoy - timedelta(days=1), True),
+            (hoy + timedelta(days=1), None, True),
+            (hoy, None, False),
+        ):
+            with self.subTest(inicio=inicio, fin=fin, activa=activa), transaction.atomic():
+                AutorizacionAcceso.objects.filter(pk=self.autorizacion.pk).update(
+                    fecha_inicio=inicio, fecha_fin=fin, activa=activa,
+                )
+                self.verificar_intento(self.enviar(), "denegado", "No existe una autorización vigente")
+                transaction.set_rollback(True)
+
+    def test_punto_inactivo(self):
+        self.acceso.activo = False
+        self.acceso.save(update_fields=["activo"])
+        self.verificar_intento(self.enviar(), "denegado", "Punto de acceso deshabilitado")
+
+    def test_punto_inexistente(self):
+        self.assertEqual(self.enviar(acceso=self.acceso.pk + 100).status_code, 404)
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+    def test_jwt_ausente_o_invalido(self):
+        self.client.credentials()
+        self.assertEqual(self.enviar().status_code, 401)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer invalido")
+        self.assertEqual(self.enviar().status_code, 401)
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+    def test_usuario_sin_persona_vinculada(self):
+        self.autenticar(self.sin_persona)
+        self.assertEqual(self.enviar().status_code, 403)
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+    def test_cuerpo_invalido_o_manipulado(self):
+        for cuerpo in ({}, [], {"acceso": "1"}, {"acceso": True}, {"acceso": 1.0}, {"acceso": 0}):
+            with self.subTest(cuerpo=cuerpo):
+                self.assertEqual(self.client.post(self.ruta, cuerpo, format="json").status_code, 400)
+        for campo, valor in {
+            "persona": self.persona.pk + 100, "resultado": "permitido", "motivo": "alterado",
+            "fecha": "2026-01-01", "medio": "uid", "terreno": self.terreno.pk, "uid": "UID001",
+        }.items():
+            with self.subTest(campo=campo):
+                res = self.enviar(**{campo: valor})
+                self.assertEqual(res.status_code, 400, res.data)
+                self.assertIn(campo, res.data)
+        self.assertEqual(self.client.post(self.ruta, "{", content_type="application/json").status_code, 400)
         self.assertFalse(IntentoAcceso.objects.exists())

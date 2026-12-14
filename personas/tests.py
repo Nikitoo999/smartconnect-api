@@ -163,3 +163,29 @@ class PersonasAPITests(APITestCase):
             "fecha_nacimiento": "1990-01-01"
         }, format="json")
         self.assertEqual(res.status_code, 403)
+
+    def test_paginacion_y_orden_en_personas_y_relaciones(self):
+        self.client.force_authenticate(self.root)
+        for numero in range(11):
+            persona = Persona.objects.create(
+                identificador=f"PAG-{numero}", nombre="Mismo", apellido="Nombre", fecha_nacimiento="1990-01-01",
+            )
+            RelacionPersonal.objects.create(persona_origen=self.origen, persona_destino=persona, tipo_relacion="OTRO")
+
+        for ruta, modelo, campo in (
+            ("/api/personas/", Persona, "nombre"),
+            ("/api/relaciones-personales/", RelacionPersonal, "tipo_relacion"),
+        ):
+            with self.subTest(ruta=ruta):
+                orden = self.client.get(ruta, {"ordering": f"-{campo}"})
+                self.assertEqual(orden.status_code, 200, orden.data)
+                segunda = self.client.get(orden.data["next"])
+                self.assertEqual(segunda.status_code, 200, segunda.data)
+                self.assertEqual(len(orden.data["results"]), 10)
+                ids = [r["id"] for pagina in (orden, segunda) for r in pagina.data["results"]]
+                self.assertEqual(ids, list(modelo.objects.order_by(f"-{campo}", "-id").values_list("id", flat=True)))
+                self.assertEqual(orden.data["count"], modelo.objects.count())
+                predeterminado = self.client.get(ruta)
+                self.assertEqual([r["id"] for r in predeterminado.data["results"]],
+                                 list(modelo.objects.order_by("id").values_list("id", flat=True)[:10]))
+                self.assertEqual(self.client.get(ruta, {"ordering": "persona_origen__usuario"}).status_code, 400)
