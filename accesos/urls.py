@@ -29,6 +29,6 @@ urlpatterns = [
     path("accesos/uid/", AccesoUIDView.as_view(), name="acceso-uid"),
     path("accesos/movil/", AccesoMovilView.as_view(), name="acceso-movil"),
     path("accesos/invitacion/", AccesoInvitacionView.as_view(), name="acceso-invitacion"),
-    path("invitaciones/canjear/", CanjeAnteriorView.as_view()),
+    path("invitaciones/canjear/", CanjeAnteriorView.as_view(), name="invitacion-canjear"),
     path("", include(router.urls)),
 ]

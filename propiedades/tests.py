@@ -9,10 +9,11 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from personas.models import Persona
+from accesos.models import AutorizacionAcceso
+
 from .models import (
     AsignacionTerreno,
     AsignacionVivienda,
-    PermisoAcceso,
     PuntoAcceso,
     Terreno,
     Vivienda,
@@ -332,6 +333,10 @@ class PropiedadesAPITests(APITestCase):
 
         self.como("baja")
         self.assertEqual(
+            self.solicitar("post", "accesos/movil/", 201, {"acceso": self.pa.pk})["resultado"],
+            "permitido",
+        )
+        self.assertEqual(
             [item["id"] for item in self.solicitar("get", "permisos-acceso/", 200)],
             [permiso["id"]],
         )
@@ -339,16 +344,16 @@ class PropiedadesAPITests(APITestCase):
             "patch",
             f"permisos-acceso/{permiso['id']}/",
             403,
-            {"estado": PermisoAcceso.Estado.REVOCADO},
+            {"estado": AutorizacionAcceso.Estado.REVOCADO},
         )
 
-        registro = PermisoAcceso.objects.get(pk=permiso["id"])
-        registro.estado = PermisoAcceso.Estado.REVOCADO
+        registro = AutorizacionAcceso.objects.get(pk=permiso["id"])
+        registro.estado = AutorizacionAcceso.Estado.REVOCADO
         registro.save(update_fields=["estado"])
         self.assertFalse(
             persona_tiene_acceso(self.personas["baja"], self.pa)
         )
-        registro.estado = PermisoAcceso.Estado.ACTIVO
+        registro.estado = AutorizacionAcceso.Estado.ACTIVO
         registro.vigente_desde = timezone.now() - timedelta(hours=2)
         registro.vigente_hasta = timezone.now() - timedelta(hours=1)
         registro.save(update_fields=["estado", "vigente_desde", "vigente_hasta"])
@@ -369,11 +374,16 @@ class PropiedadesAPITests(APITestCase):
         self.assertFalse(
             persona_tiene_acceso(self.personas["baja"], self.pa)
         )
+        self.assertEqual(
+            self.solicitar("post", "accesos/movil/", 201, {"acceso": self.pa.pk})["resultado"],
+            "denegado",
+        )
 
     def test_permiso_acceso_gestion_por_alcance(self):
-        permiso = PermisoAcceso.objects.create(
+        permiso = AutorizacionAcceso.objects.create(
             persona=self.personas["residente"],
-            punto_acceso=self.pa,
+            acceso=self.pa,
+            requiere_asignacion=True,
         )
         self.assertTrue(
             puede_gestionar(self.personas["admin_a"].usuario, terreno=self.a)
@@ -390,20 +400,21 @@ class PropiedadesAPITests(APITestCase):
             "patch",
             f"permisos-acceso/{permiso.pk}/",
             200,
-            {"estado": PermisoAcceso.Estado.SUSPENDIDO},
+            {"estado": AutorizacionAcceso.Estado.SUSPENDIDO},
         )
         self.como("admin_b")
         self.solicitar(
             "patch",
             f"permisos-acceso/{permiso.pk}/",
             403,
-            {"estado": PermisoAcceso.Estado.ACTIVO},
+            {"estado": AutorizacionAcceso.Estado.ACTIVO},
         )
 
     def test_permiso_acceso_duplicado_y_vigencia_invalida(self):
-        PermisoAcceso.objects.create(
+        AutorizacionAcceso.objects.create(
             persona=self.personas["residente"],
-            punto_acceso=self.pa,
+            acceso=self.pa,
+            requiere_asignacion=True,
         )
         self.como("admin_a")
         self.solicitar(
@@ -442,7 +453,7 @@ class PropiedadesAPITests(APITestCase):
             AsignacionTerreno.objects.filter(
                 persona__identificador__startswith="SEED-WORKER"
             ).count(),
-            PermisoAcceso.objects.filter(
+            AutorizacionAcceso.objects.filter(
                 persona__identificador__startswith="SEED-"
             ).count(),
         ]
@@ -461,7 +472,7 @@ class PropiedadesAPITests(APITestCase):
             AsignacionTerreno.objects.filter(
                 persona__identificador__startswith="SEED-WORKER"
             ).count(),
-            PermisoAcceso.objects.filter(
+            AutorizacionAcceso.objects.filter(
                 persona__identificador__startswith="SEED-"
             ).count(),
         ]

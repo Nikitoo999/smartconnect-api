@@ -2,11 +2,11 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from accesos.models import AutorizacionAcceso
 from personas.models import Persona
 from propiedades.models import (
     AsignacionTerreno,
     AsignacionVivienda,
-    PermisoAcceso,
     PuntoAcceso,
     Terreno,
     Vivienda,
@@ -94,15 +94,17 @@ class Command(BaseCommand):
                         "fecha_inicio": "2020-01-01",
                     },
                 )
-                PermisoAcceso.objects.get_or_create(
+                AutorizacionAcceso.objects.get_or_create(
                     persona=administrador,
-                    punto_acceso=punto_acceso,
-                    estado=PermisoAcceso.Estado.ACTIVO,
+                    acceso=punto_acceso,
+                    estado=AutorizacionAcceso.Estado.ACTIVO,
+                    requiere_asignacion=True,
                 )
-                PermisoAcceso.objects.get_or_create(
+                AutorizacionAcceso.objects.get_or_create(
                     persona=trabajador,
-                    punto_acceso=punto_acceso,
-                    estado=PermisoAcceso.Estado.ACTIVO,
+                    acceso=punto_acceso,
+                    estado=AutorizacionAcceso.Estado.ACTIVO,
+                    requiere_asignacion=True,
                 )
 
         self.stdout.write(

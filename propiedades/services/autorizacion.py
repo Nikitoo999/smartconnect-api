@@ -2,9 +2,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from propiedades.models import (
-    AsignacionTerreno,
     AsignacionVivienda,
-    PermisoAcceso,
     Vivienda,
 )
 
@@ -51,33 +49,7 @@ def puede_gestionar(usuario, *, terreno=None, vivienda=None):
         ).exists()
     return False
 
-
 def persona_tiene_acceso(persona, punto_acceso, ahora=None):
-    if persona is None or not persona.activo or not punto_acceso.activo:
-        return False
-    ahora = ahora or timezone.now()
-    permiso = PermisoAcceso.objects.filter(
-        persona=persona,
-        punto_acceso=punto_acceso,
-        estado=PermisoAcceso.Estado.ACTIVO,
-        vigente_desde__lte=ahora,
-    ).filter(Q(vigente_hasta__isnull=True) | Q(vigente_hasta__gte=ahora))
-    if not permiso.exists():
-        return False
-    hoy = timezone.localdate()
-    tiene_asignacion = AsignacionTerreno.objects.filter(
-        persona=persona,
-        terreno_id=punto_acceso.terreno_id,
-        activa=True,
-        fecha_inicio__lte=hoy,
-    ).filter(Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=hoy)).exists()
-    if tiene_asignacion:
-        return True
-    return AsignacionVivienda.objects.filter(
-        persona=persona,
-        vivienda__terreno_id=punto_acceso.terreno_id,
-        activa=True,
-        fecha_inicio__lte=hoy,
-    ).filter(
-        Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=hoy)
-    ).exists()
+    from accesos.services import puede_acceder
+
+    return puede_acceder(persona, punto_acceso, ahora=ahora)["permitido"]

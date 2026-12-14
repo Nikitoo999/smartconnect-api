@@ -8,8 +8,8 @@ from .permissions import puntos_gestionables, titulares_gestionables
 
 @admin.register(AutorizacionAcceso)
 class AutorizacionAdmin(admin.ModelAdmin):
-    list_display = ("persona", "acceso", "activa", "fecha_inicio", "fecha_fin")
-    list_filter = ("activa",)
+    list_display = ("persona", "acceso", "estado", "vigente_desde", "vigente_hasta", "requiere_asignacion")
+    list_filter = ("estado", "requiere_asignacion", "acceso__terreno")
     search_fields = ("persona__identificador", "acceso__nombre")
 
 

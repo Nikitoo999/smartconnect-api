@@ -1,40 +1,29 @@
 from django.db.models import Q
 from rest_framework.permissions import BasePermission
 
-from propiedades.permissions import viviendas_administradas
-from propiedades.services.autorizacion import puede_gestionar
+from propiedades.permissions import obtener_persona
+
+from .models import Invitacion
 
 
 class PermisoInvitacion(BasePermission):
-    message = "No tienes permisos para gestionar esta invitación."
-
     def has_permission(self, request, view):
-        return request.user.is_authenticated
-
-    def has_object_permission(self, request, view, obj):
-        if request.user.is_superuser:
-            return True
-        persona = getattr(request.user, "persona", None)
-        if persona is None or not persona.activo:
-            return False
-        return (
-            obj.solicitante_id == persona.pk
-            or puede_gestionar(
-                request.user,
-                terreno=obj.punto_acceso.terreno,
-            )
-        )
+        return request.user.is_superuser or obtener_persona(request.user) is not None
 
 
-def invitaciones_visibles(persona):
-    from .models import Invitacion
+def invitaciones_visibles(usuario):
+    queryset = Invitacion.objects.all()
+    if usuario.is_superuser:
+        return queryset
+    persona = obtener_persona(usuario)
+    if persona is None:
+        return queryset.none()
+    return queryset.filter(Q(solicitante=persona) | Q(punto_acceso__terreno__administrador=persona))
 
-    return Invitacion.objects.filter(
-        Q(solicitante=persona)
-        | Q(punto_acceso__terreno__administrador=persona)
-        | Q(
-            punto_acceso__terreno_id__in=viviendas_administradas(
-                persona
-            ).values("terreno_id")
-        )
-    ).distinct()
+
+def puede_administrar_invitacion(usuario, invitacion):
+    persona = obtener_persona(usuario)
+    return usuario.is_superuser or persona is not None and (
+        invitacion.solicitante_id == persona.pk
+        or invitacion.punto_acceso.terreno.administrador_id == persona.pk
+    )

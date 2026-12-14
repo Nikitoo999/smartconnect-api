@@ -1,14 +1,22 @@
 from django.db import models
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils import timezone
 
 from personas.models import Persona
 
 
+DURACION_INVITACION_MINIMA = 1
+DURACION_INVITACION_MAXIMA = 1440
+
+
 class Terreno(models.Model):
     nombre = models.CharField(max_length=120)
     direccion = models.CharField(max_length=255, blank=True)
-    duracion_invitacion_minutos = models.PositiveIntegerField(default=30)
+    duracion_invitacion_minutos = models.PositiveIntegerField(
+        default=30,
+        validators=[MinValueValidator(DURACION_INVITACION_MINIMA), MaxValueValidator(DURACION_INVITACION_MAXIMA)],
+    )
     # Cada terreno tiene un administrador responsable (Persona).
     # null=True, blank=True se mantiene para migrar adecuadamente terrenos
     # existentes; el negocio espera que todo terreno tenga un administrador.
@@ -22,13 +30,6 @@ class Terreno(models.Model):
 
     def __str__(self):
         return self.nombre
-
-    def clean(self):
-        super().clean()
-        if self.duracion_invitacion_minutos < 1:
-            raise ValidationError(
-                {"duracion_invitacion_minutos": "Debe ser al menos 1 minuto."}
-            )
 
 
 class Vivienda(models.Model):
@@ -218,81 +219,4 @@ class AsignacionTerreno(models.Model):
             raise ValidationError(
                 "Ya existe una asignación activa y solapada para esta persona "
                 "y terreno."
-            )
-
-
-class PermisoAcceso(models.Model):
-    class Estado(models.TextChoices):
-        ACTIVO = "activo", "Activo"
-        REVOCADO = "revocado", "Revocado"
-        SUSPENDIDO = "suspendido", "Suspendido"
-
-    persona = models.ForeignKey(
-        Persona,
-        on_delete=models.PROTECT,
-        related_name="permisos_acceso",
-    )
-    punto_acceso = models.ForeignKey(
-        PuntoAcceso,
-        on_delete=models.PROTECT,
-        related_name="permisos",
-    )
-    estado = models.CharField(
-        max_length=20,
-        choices=Estado.choices,
-        default=Estado.ACTIVO,
-    )
-    vigente_desde = models.DateTimeField(default=timezone.now)
-    vigente_hasta = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ["-vigente_desde", "id"]
-        verbose_name = "permiso de acceso"
-        verbose_name_plural = "permisos de acceso"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["persona", "punto_acceso"],
-                condition=models.Q(estado="activo"),
-                name="permiso_acceso_activo_unico",
-            ),
-            models.CheckConstraint(
-                check=models.Q(vigente_hasta__isnull=True)
-                | models.Q(vigente_hasta__gte=models.F("vigente_desde")),
-                name="permiso_acceso_vigencia_valida",
-            ),
-        ]
-
-    def __str__(self):
-        return f"{self.persona} -> {self.punto_acceso} ({self.estado})"
-
-    def clean(self):
-        super().clean()
-        if not self.persona_id or not self.punto_acceso_id:
-            return
-        if not self.persona.activo:
-            raise ValidationError({"persona": "La persona debe estar activa."})
-        if (
-            self.vigente_hasta is not None
-            and self.vigente_hasta < self.vigente_desde
-        ):
-            raise ValidationError(
-                {"vigente_hasta": "Debe ser igual o posterior al inicio."}
-            )
-        if self.estado != self.Estado.ACTIVO:
-            return
-        solapados = PermisoAcceso.objects.filter(
-            persona_id=self.persona_id,
-            punto_acceso_id=self.punto_acceso_id,
-            estado=self.Estado.ACTIVO,
-        ).exclude(pk=self.pk)
-        solapados = solapados.filter(
-            models.Q(vigente_hasta__isnull=True)
-            | models.Q(vigente_hasta__gte=self.vigente_desde)
-        )
-        if self.vigente_hasta is not None:
-            solapados = solapados.filter(vigente_desde__lte=self.vigente_hasta)
-        if solapados.exists():
-            raise ValidationError(
-                "Ya existe un permiso activo y solapado para esta persona "
-                "y punto de acceso."
             )

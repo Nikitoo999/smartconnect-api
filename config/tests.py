@@ -27,7 +27,7 @@ class ContratoAPITests(APITestCase):
         )
         terreno = Terreno.objects.create(nombre="Terreno contrato")
         cls.acceso = PuntoAcceso.objects.create(terreno=terreno, nombre="Entrada", tipo="puerta")
-        AutorizacionAcceso.objects.create(persona=cls.persona, acceso=cls.acceso, activa=False)
+        AutorizacionAcceso.objects.create(persona=cls.persona, acceso=cls.acceso, estado=AutorizacionAcceso.Estado.REVOCADO)
 
     def jwt(self, usuario):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(usuario)}")

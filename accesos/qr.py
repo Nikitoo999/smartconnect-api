@@ -14,7 +14,7 @@ from invitaciones.services import (
     InvitacionInvalida,
     InvitacionUsada,
     PuntoAccesoIncorrecto,
-    canjear_invitacion,
+    consumir_invitacion_bloqueada,
 )
 from propiedades.models import PuntoAcceso
 
@@ -40,9 +40,10 @@ def registrar_canje(codigo, acceso):
     motivo = "Código de invitación desconocido."
     persona = None
     solicitante = None
+    nombre = ""
     if invitacion is not None:
         try:
-            canjear_invitacion(codigo=codigo, punto_acceso=acceso)
+            consumir_invitacion_bloqueada(invitacion, acceso)
         except tuple(RECHAZOS) as error:
             estado_http, motivo = RECHAZOS[type(error)]
         else:
@@ -51,6 +52,7 @@ def registrar_canje(codigo, acceso):
         if invitacion.punto_acceso_id == acceso.pk:
             persona = invitacion.invitado
             solicitante = invitacion.solicitante.usuario
+            nombre = invitacion.nombre_invitado
 
     intento = registrar_intento(
         persona=persona,
@@ -58,7 +60,7 @@ def registrar_canje(codigo, acceso):
         medio=IntentoAcceso.Medio.QR,
         resultado=(IntentoAcceso.Resultado.PERMITIDO if estado_http == 200 else IntentoAcceso.Resultado.DENEGADO),
         motivo=motivo,
-        invitado=str(persona)[:200] if persona else "",
+        invitado=nombre,
         solicitante=solicitante,
         invitacion=invitacion,
     )

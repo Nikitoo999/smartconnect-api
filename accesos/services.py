@@ -1,10 +1,12 @@
 from django.db.models import Q
 from django.utils import timezone
 
+from propiedades.models import AsignacionTerreno, AsignacionVivienda
+
 from .models import AutorizacionAcceso, Credencial, IntentoAcceso
 
 
-def puede_acceder(persona, acceso):
+def puede_acceder(persona, acceso, ahora=None):
     """Evalúa una autorización explícita y vigente para la persona y el punto."""
     if persona is None:
         return {"permitido": False, "motivo": "Persona inexistente"}
@@ -13,16 +15,25 @@ def puede_acceder(persona, acceso):
     if acceso is None or not acceso.activo:
         return {"permitido": False, "motivo": "Punto de acceso deshabilitado"}
 
-    hoy = timezone.localdate()
-    vigente = AutorizacionAcceso.objects.filter(
-        Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=hoy),
+    ahora = ahora or timezone.now()
+    vigentes = AutorizacionAcceso.objects.filter(
+        Q(vigente_hasta__isnull=True) | Q(vigente_hasta__gte=ahora),
         persona=persona,
         acceso=acceso,
-        activa=True,
-        fecha_inicio__lte=hoy,
-    ).exists()
-    if vigente:
+        estado=AutorizacionAcceso.Estado.ACTIVO,
+        vigente_desde__lte=ahora,
+    )
+    if vigentes.filter(requiere_asignacion=False).exists():
         return {"permitido": True, "motivo": "Persona autorizada"}
+    if vigentes.filter(requiere_asignacion=True).exists():
+        hoy = timezone.localdate(ahora)
+        vigente = Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=hoy)
+        asignaciones = {"persona": persona, "activa": True, "fecha_inicio__lte": hoy}
+        if (
+            AsignacionTerreno.objects.filter(vigente, terreno_id=acceso.terreno_id, **asignaciones).exists()
+            or AsignacionVivienda.objects.filter(vigente, vivienda__terreno_id=acceso.terreno_id, **asignaciones).exists()
+        ):
+            return {"permitido": True, "motivo": "Persona autorizada"}
     return {"permitido": False, "motivo": "No existe una autorización vigente"}
 
 

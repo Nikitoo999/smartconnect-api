@@ -3,15 +3,16 @@ from django.db.models import ProtectedError
 from rest_framework import status, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.filters import OrderingFilter, SearchFilter
-from rest_framework.pagination import PageNumberPagination
+from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
 from rest_framework_simplejwt.authentication import JWTAuthentication
+
+from accesos.models import AutorizacionAcceso
+from config.pagination import PaginaEstandar
 
 from .models import (
     AsignacionTerreno,
     AsignacionVivienda,
-    PermisoAcceso,
     PuntoAcceso,
     Terreno,
     Vivienda,
@@ -37,9 +38,10 @@ from .serializers import (
 
 class PropiedadViewSet(viewsets.ModelViewSet):
     authentication_classes = [JWTAuthentication]
-    pagination_class = PageNumberPagination
-    filter_backends = [SearchFilter, OrderingFilter]
+    pagination_class = PaginaEstandar
+    filter_backends = [SearchFilter]
     ordering = ["id"]
+    aliases_filtros = {}
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -53,16 +55,17 @@ class PropiedadViewSet(viewsets.ModelViewSet):
             valor = self.request.query_params.get(campo)
             if valor is None or valor == "":
                 continue
+            campo_modelo = self.aliases_filtros.get(campo, campo)
             if campo in ("activo", "activa"):
                 if valor.lower() not in ("true", "false"):
                     raise ValidationError({campo: "Indique true o false."})
                 valor = valor.lower() == "true"
-            elif qs.model._meta.get_field(campo).is_relation:
+            elif qs.model._meta.get_field(campo_modelo).is_relation:
                 try:
                     valor = int(valor)
                 except ValueError:
                     raise ValidationError({campo: "Indique un identificador entero."})
-            qs = qs.filter(**{campo: valor})
+            qs = qs.filter(**{campo_modelo: valor})
         return qs
 
     def verificar_datos(self, instancia, datos):
@@ -127,17 +130,18 @@ class TerrenoViewSet(PropiedadViewSet):
     search_fields = ("nombre", "direccion", "administrador__nombre", "administrador__apellido")
     ordering_fields = ("id", "nombre", "direccion", "administrador", "duracion_invitacion_minutos")
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action in {"update", "partial_update"}:
+            return queryset.select_related(None).select_for_update()
+        return queryset
+
     def perform_update(self, serializer):
+        from invitaciones.services import auditar_duracion_terreno
+
         duracion_anterior = serializer.instance.duracion_invitacion_minutos
         super().perform_update(serializer)
-        if duracion_anterior != serializer.instance.duracion_invitacion_minutos:
-            from invitaciones.services import actualizar_duracion_terreno
-
-            actualizar_duracion_terreno(
-                terreno=serializer.instance,
-                duracion_anterior=duracion_anterior,
-                cambiado_por=self.request.user,
-            )
+        auditar_duracion_terreno(serializer.instance, duracion_anterior, self.request.user)
 
 
 class AsignacionViviendaViewSet(PropiedadViewSet):
@@ -169,20 +173,21 @@ class AsignacionTerrenoViewSet(PropiedadViewSet):
 
 
 class PermisoAccesoViewSet(PropiedadViewSet):
-    queryset = PermisoAcceso.objects.select_related(
+    queryset = AutorizacionAcceso.objects.select_related(
         "persona",
-        "punto_acceso",
-        "punto_acceso__terreno",
+        "acceso",
+        "acceso__terreno",
     ).all()
     serializer_class = PermisoAccesoSerializer
     politica = PermisoPermisoAcceso
     permission_classes = [IsAuthenticated, politica]
     filtros = ("persona", "punto_acceso", "estado")
+    aliases_filtros = ordering_aliases = {"punto_acceso": "acceso"}
     search_fields = (
         "persona__nombre",
         "persona__apellido",
-        "punto_acceso__nombre",
-        "punto_acceso__terreno__nombre",
+        "acceso__nombre",
+        "acceso__terreno__nombre",
     )
     ordering_fields = (
         "id",

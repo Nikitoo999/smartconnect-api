@@ -40,7 +40,7 @@ class IntentoSerializer(serializers.ModelSerializer):
     invitacion = serializers.SerializerMethodField()
 
     def get_invitacion(self, intento):
-        return intento.invitacion_id if intento.persona_id else None
+        return intento.invitacion_id if intento.invitado else None
 
     class Meta:
         model = IntentoAcceso

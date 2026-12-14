@@ -1,13 +1,12 @@
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
-from .services.autorizacion import puede_gestionar
+from accesos.models import AutorizacionAcceso
 
 from .models import (
     AsignacionTerreno,
     AsignacionVivienda,
-    PermisoAcceso,
     PuntoAcceso,
     Terreno,
     Vivienda,
@@ -173,38 +172,39 @@ class PermisoAsignacionTerreno(PermisoPropiedadesBase):
 
 class PermisoPermisoAcceso(PermisoPropiedadesBase):
     def has_permission(self, request, view):
-        if request.user.is_authenticated and request.user.is_superuser:
-            return True
-        persona = obtener_persona(request.user)
-        if persona is None:
-            return False
-        if view.action == "create":
-            return True
-        return True
+        return request.user.is_superuser or obtener_persona(request.user) is not None
+
+    def permisos_en_viviendas(self, persona):
+        hoy = timezone.localdate()
+        return AsignacionVivienda.objects.filter(
+            vivienda__in=viviendas_administradas(persona),
+            activa=True,
+            fecha_inicio__lte=hoy,
+        ).filter(Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=hoy))
 
     def visibles(self, persona):
-        return PermisoAcceso.objects.filter(
-            Q(persona=persona)
-            | Q(punto_acceso__terreno__administrador=persona)
-            | Q(
-                punto_acceso__terreno_id__in=viviendas_administradas(
-                    persona
-                ).values("terreno_id")
-            )
-        ).distinct()
+        asignaciones = self.permisos_en_viviendas(persona)
+        return AutorizacionAcceso.objects.filter(
+            Q(persona=persona) | Q(acceso__terreno__administrador=persona)
+            | Q(requiere_asignacion=True) & Q(Exists(asignaciones.filter(
+                persona_id=OuterRef("persona_id"), vivienda__terreno_id=OuterRef("acceso__terreno_id"),
+            ))),
+        )
 
     def puede_modificar(self, persona, obj, action):
-        return puede_gestionar(
-            persona.usuario,
-            terreno=obj.punto_acceso.terreno,
-        )
+        return self.permite_datos(persona, obj, {})
 
     def permite_datos(self, persona, obj, datos):
-        punto_acceso = datos.get(
-            "punto_acceso",
-            obj.punto_acceso if obj else None,
-        )
-        return punto_acceso is not None and puede_gestionar(
-            persona.usuario,
-            terreno=punto_acceso.terreno,
+        acceso = datos.get("acceso", obj.acceso if obj else None)
+        if acceso is None:
+            return False
+        if acceso.terreno.administrador_id == persona.pk:
+            return True
+        titular = datos.get("persona", obj.persona if obj else None)
+        return (
+            titular is not None and titular.pk != persona.pk
+            and (obj is None or obj.requiere_asignacion)
+            and self.permisos_en_viviendas(persona).filter(
+                persona=titular, vivienda__terreno_id=acceso.terreno_id,
+            ).exists()
         )

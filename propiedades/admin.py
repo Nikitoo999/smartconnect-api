@@ -3,7 +3,6 @@ from django.contrib import admin
 from .models import (
     AsignacionTerreno,
     AsignacionVivienda,
-    PermisoAcceso,
     PuntoAcceso,
     Terreno,
     Vivienda,
@@ -27,6 +26,14 @@ class TerrenoAdmin(admin.ModelAdmin):
         "administrador__apellido",
     )
     ordering = ("id",)
+
+    def save_model(self, request, obj, form, change):
+        from invitaciones.services import auditar_duracion_terreno
+
+        anterior = self.model.objects.select_for_update().get(pk=obj.pk) if change else None
+        super().save_model(request, obj, form, change)
+        if anterior is not None:
+            auditar_duracion_terreno(obj, anterior.duracion_invitacion_minutos, request.user)
 
 
 @admin.register(Vivienda)
@@ -75,22 +82,3 @@ class AsignacionTerrenoAdmin(admin.ModelAdmin):
     list_filter = ("activa", "terreno")
     search_fields = ("persona__nombre", "persona__apellido", "terreno__nombre")
     ordering = ("-fecha_inicio", "id")
-
-
-@admin.register(PermisoAcceso)
-class PermisoAccesoAdmin(admin.ModelAdmin):
-    list_display = (
-        "id",
-        "persona",
-        "punto_acceso",
-        "estado",
-        "vigente_desde",
-        "vigente_hasta",
-    )
-    list_filter = ("estado", "punto_acceso__terreno")
-    search_fields = (
-        "persona__nombre",
-        "persona__apellido",
-        "punto_acceso__nombre",
-    )
-    ordering = ("-vigente_desde", "id")

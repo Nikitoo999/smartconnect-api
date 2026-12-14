@@ -2,10 +2,11 @@ from django.db import models
 from django.utils import timezone
 from rest_framework import serializers
 
+from accesos.models import AutorizacionAcceso
+
 from .models import (
     AsignacionTerreno,
     AsignacionVivienda,
-    PermisoAcceso,
     PuntoAcceso,
     Terreno,
     Vivienda,
@@ -46,12 +47,6 @@ class TerrenoSerializer(PropiedadSerializer):
         administrador = data.get("administrador", getattr(self.instance, "administrador", None))
         if administrador is None or not administrador.activo:
             raise serializers.ValidationError({"administrador": "Se requiere una persona activa."})
-        if data.get("duracion_invitacion_minutos", getattr(
-            self.instance, "duracion_invitacion_minutos", 30
-        )) < 1:
-            raise serializers.ValidationError(
-                {"duracion_invitacion_minutos": "Debe ser al menos 1 minuto."}
-            )
         return data
 
 
@@ -241,14 +236,15 @@ class AsignacionTerrenoSerializer(PropiedadSerializer):
 class PermisoAccesoSerializer(PropiedadSerializer):
     persona_nombre = serializers.CharField(source="persona.nombre", read_only=True)
     persona_apellido = serializers.CharField(source="persona.apellido", read_only=True)
+    punto_acceso = serializers.PrimaryKeyRelatedField(source="acceso", queryset=PuntoAcceso.objects.all())
     punto_acceso_nombre = serializers.CharField(
-        source="punto_acceso.nombre",
+        source="acceso.nombre",
         read_only=True,
     )
     estado_display = serializers.CharField(source="get_estado_display", read_only=True)
 
     class Meta:
-        model = PermisoAcceso
+        model = AutorizacionAcceso
         fields = [
             "id",
             "persona",
@@ -260,18 +256,16 @@ class PermisoAccesoSerializer(PropiedadSerializer):
             "estado_display",
             "vigente_desde",
             "vigente_hasta",
+            "requiere_asignacion",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "requiere_asignacion"]
         validators = []
 
     def validate(self, data):
         instance = self.instance
         persona = data.get("persona", getattr(instance, "persona", None))
-        punto_acceso = data.get(
-            "punto_acceso",
-            getattr(instance, "punto_acceso", None),
-        )
-        estado = data.get("estado", getattr(instance, "estado", None))
+        punto_acceso = data.get("acceso", getattr(instance, "acceso", None))
+        estado = data.get("estado", getattr(instance, "estado", AutorizacionAcceso.Estado.ACTIVO))
         desde = data.get(
             "vigente_desde",
             getattr(instance, "vigente_desde", timezone.now()),
@@ -288,24 +282,20 @@ class PermisoAccesoSerializer(PropiedadSerializer):
             raise serializers.ValidationError(
                 {"vigente_hasta": "Debe ser igual o posterior al inicio."}
             )
-        if estado != PermisoAcceso.Estado.ACTIVO:
-            return data
-        solapados = PermisoAcceso.objects.filter(
-            persona=persona,
-            punto_acceso=punto_acceso,
-            estado=PermisoAcceso.Estado.ACTIVO,
-        )
-        if instance is not None:
-            solapados = solapados.exclude(pk=instance.pk)
-        solapados = solapados.filter(
-            models.Q(vigente_hasta__isnull=True)
-            | models.Q(vigente_hasta__gte=desde)
-        )
-        if hasta is not None:
-            solapados = solapados.filter(vigente_desde__lte=hasta)
-        if solapados.exists():
-            raise serializers.ValidationError(
-                "Ya existe un permiso activo y solapado para esta persona "
-                "y punto de acceso."
+        if estado == AutorizacionAcceso.Estado.ACTIVO:
+            activos = AutorizacionAcceso.objects.filter(
+                persona=persona,
+                acceso=punto_acceso,
+                estado=AutorizacionAcceso.Estado.ACTIVO,
+                requiere_asignacion=getattr(instance, "requiere_asignacion", True),
             )
+            if instance is not None:
+                activos = activos.exclude(pk=instance.pk)
+            if activos.exists():
+                raise serializers.ValidationError(
+                    "Ya existe una autorización activa con este requisito de asignación."
+                )
         return data
+
+    def create(self, validated_data):
+        return super().create({**validated_data, "requiere_asignacion": True})
