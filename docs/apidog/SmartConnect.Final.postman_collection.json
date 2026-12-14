@@ -1,0 +1,3167 @@
+{
+  "info": {
+    "name": "SmartConnect API · integración",
+    "description": "Colección de revisión local. Usar variables privadas para JWT, contraseña, claves de lector y códigos QR. Ver docs/apidog/FINAL.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "sc4_residente",
+      "type": "string"
+    },
+    {
+      "key": "uid",
+      "value": "SC4-UID-RES",
+      "type": "string"
+    },
+    {
+      "key": "device_id",
+      "value": "sc4_lector_entrada",
+      "type": "string"
+    },
+    {
+      "key": "device_id_lateral",
+      "value": "sc4_lector_lateral",
+      "type": "string"
+    },
+    {
+      "key": "fecha_desde",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "fecha_hasta",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refresh_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "device_key",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "codigo_qr",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "codigo_qr_revocado",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "persona_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "persona_destino_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invitado_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "administrador_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "terreno_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "vivienda_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "acceso_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "acceso_lateral_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "relacion_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "asignacion_vivienda_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "asignacion_terreno_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "autorizacion_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "credencial_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "dispositivo_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invitacion_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invitacion_revocar_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "intento_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Información pública",
+      "description": "",
+      "item": [
+        {
+          "name": "Información",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/info/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "info",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Autenticación JWT",
+      "description": "Completar username y password en un entorno privado. Los scripts guardan access_token y refresh_token.",
+      "item": [
+        {
+          "name": "Obtener JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/token/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "token",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"access_token\", datos.access);",
+                  "  pm.environment.set(\"refresh_token\", datos.refresh);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renovar JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/token/refresh/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "token",
+                "refresh",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"access_token\", datos.access);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Personas",
+      "description": "Ejecutar escrituras como superusuario.",
+      "item": [
+        {
+          "name": "Listar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/personas/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Consultar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/personas/{{persona_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                "{{persona_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/personas/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificador\": \"DEMO-APIDOG-PER\",\n  \"nombre\": \"Persona\",\n  \"apellido\": \"Demostración\",\n  \"fecha_nacimiento\": \"1990-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"persona_id\", datos.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/personas/{{persona_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                "{{persona_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telefono\": \"+56900000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar o dar de baja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/personas/{{persona_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                "{{persona_id}}",
+                ""
+              ]
+            },
+            "description": "Usar exclusivamente el ID de un registro descartable creado para esta prueba. Las relaciones protegidas pueden impedir la eliminación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Relaciones",
+      "description": "Ejecutar como superusuario.",
+      "item": [
+        {
+          "name": "Listar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/relaciones-personales/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "relaciones-personales",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Consultar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/relaciones-personales/{{relacion_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "relaciones-personales",
+                "{{relacion_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/relaciones-personales/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "relaciones-personales",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"persona_origen\": {{persona_id}},\n  \"persona_destino\": {{persona_destino_id}},\n  \"tipo_relacion\": \"HERMANO\",\n  \"activa\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"relacion_id\", datos.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/relaciones-personales/{{relacion_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "relaciones-personales",
+                "{{relacion_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activa\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar o dar de baja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/relaciones-personales/{{relacion_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "relaciones-personales",
+                "{{relacion_id}}",
+                ""
+              ]
+            },
+            "description": "Usar exclusivamente el ID de un registro descartable creado para esta prueba. Las relaciones protegidas pueden impedir la eliminación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Terrenos",
+      "description": "Crear como superusuario. Administrar según el ámbito del terreno.",
+      "item": [
+        {
+          "name": "Listar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/terrenos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "terrenos",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Consultar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/terrenos/{{terreno_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "terrenos",
+                "{{terreno_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/terrenos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "terrenos",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Terreno Apidog\",\n  \"direccion\": \"Calle Demo\",\n  \"administrador\": {{administrador_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"terreno_id\", datos.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/terrenos/{{terreno_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "terrenos",
+                "{{terreno_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"direccion\": \"Calle Demo Actualizada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar o dar de baja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/terrenos/{{terreno_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "terrenos",
+                "{{terreno_id}}",
+                ""
+              ]
+            },
+            "description": "Usar exclusivamente el ID de un registro descartable creado para esta prueba. Las relaciones protegidas pueden impedir la eliminación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Viviendas",
+      "description": "Crear como administrador del terreno o superusuario.",
+      "item": [
+        {
+          "name": "Listar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/viviendas/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "viviendas",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Consultar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/viviendas/{{vivienda_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "viviendas",
+                "{{vivienda_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/viviendas/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "viviendas",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terreno\": {{terreno_id}},\n  \"tipo\": \"casa\",\n  \"identificador\": \"Apidog Casa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"vivienda_id\", datos.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/viviendas/{{vivienda_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "viviendas",
+                "{{vivienda_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Vivienda de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar o dar de baja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/viviendas/{{vivienda_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "viviendas",
+                "{{vivienda_id}}",
+                ""
+              ]
+            },
+            "description": "Usar exclusivamente el ID de un registro descartable creado para esta prueba. Las relaciones protegidas pueden impedir la eliminación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Puntos de acceso",
+      "description": "Crear como administrador del terreno o superusuario. Restaurar acceso_id al ID de la entrada de semillas para las pruebas de acceso.",
+      "item": [
+        {
+          "name": "Listar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/puntos-acceso/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "puntos-acceso",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Consultar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/puntos-acceso/{{acceso_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "puntos-acceso",
+                "{{acceso_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/puntos-acceso/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "puntos-acceso",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terreno\": {{terreno_id}},\n  \"tipo\": \"puerta\",\n  \"nombre\": \"Puerta Apidog\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"acceso_id\", datos.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/puntos-acceso/{{acceso_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "puntos-acceso",
+                "{{acceso_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Entrada Apidog\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar o dar de baja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/puntos-acceso/{{acceso_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "puntos-acceso",
+                "{{acceso_id}}",
+                ""
+              ]
+            },
+            "description": "Usar exclusivamente el ID de un registro descartable creado para esta prueba. Las relaciones protegidas pueden impedir la eliminación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Asignaciones de vivienda",
+      "description": "Administrar según el ámbito de la vivienda.",
+      "item": [
+        {
+          "name": "Listar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-viviendas/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-viviendas",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Consultar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-viviendas/{{asignacion_vivienda_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-viviendas",
+                "{{asignacion_vivienda_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-viviendas/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-viviendas",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"persona\": {{persona_id}},\n  \"vivienda\": {{vivienda_id}},\n  \"tipo_participacion\": \"residente\",\n  \"activa\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"asignacion_vivienda_id\", datos.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-viviendas/{{asignacion_vivienda_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-viviendas",
+                "{{asignacion_vivienda_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activa\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar o dar de baja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-viviendas/{{asignacion_vivienda_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-viviendas",
+                "{{asignacion_vivienda_id}}",
+                ""
+              ]
+            },
+            "description": "Usar exclusivamente el ID de un registro descartable creado para esta prueba. Las relaciones protegidas pueden impedir la eliminación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Asignaciones de terreno",
+      "description": "Usar el administrador del terreno o superusuario.",
+      "item": [
+        {
+          "name": "Listar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-terrenos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-terrenos",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Consultar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-terrenos/{{asignacion_terreno_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-terrenos",
+                "{{asignacion_terreno_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-terrenos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-terrenos",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"persona\": {{persona_id}},\n  \"terreno\": {{terreno_id}},\n  \"activa\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"asignacion_terreno_id\", datos.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-terrenos/{{asignacion_terreno_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-terrenos",
+                "{{asignacion_terreno_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activa\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar o dar de baja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/asignaciones-terrenos/{{asignacion_terreno_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "asignaciones-terrenos",
+                "{{asignacion_terreno_id}}",
+                ""
+              ]
+            },
+            "description": "Usar exclusivamente el ID de un registro descartable creado para esta prueba. Las relaciones protegidas pueden impedir la eliminación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Autorizaciones",
+      "description": "Las autorizaciones de UID y móvil se gestionan en Django Admin. La API de propiedades enumera los permisos de su rama, pendiente de unificación.",
+      "item": [
+        {
+          "name": "Listar permisos de propiedades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/permisos-acceso/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "permisos-acceso",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar permiso de propiedades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/permisos-acceso/{{autorizacion_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "permisos-acceso",
+                "{{autorizacion_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Credenciales",
+      "description": "Usar un titular de un ámbito administrado.",
+      "item": [
+        {
+          "name": "Listar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/credenciales/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "credenciales",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Consultar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/credenciales/{{credencial_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "credenciales",
+                "{{credencial_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/credenciales/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "credenciales",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"persona\": {{persona_id}},\n  \"uid\": \"APIDOG-UID\",\n  \"estado\": \"activa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"credencial_id\", datos.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/credenciales/{{credencial_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "credenciales",
+                "{{credencial_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"bloqueada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar o dar de baja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/credenciales/{{credencial_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "credenciales",
+                "{{credencial_id}}",
+                ""
+              ]
+            },
+            "description": "Usar exclusivamente el ID de un registro descartable creado para esta prueba. Las relaciones protegidas pueden impedir la eliminación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dispositivos",
+      "description": "Usar un punto administrado. La clave solo se envía en el cuerpo al crear o rotar.",
+      "item": [
+        {
+          "name": "Listar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/dispositivos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dispositivos",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Consultar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/dispositivos/{{dispositivo_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dispositivos",
+                "{{dispositivo_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          }
+        },
+        {
+          "name": "Crear",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dispositivos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dispositivos",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acceso\": {{acceso_id}},\n  \"nombre\": \"Lector Apidog\",\n  \"identificador\": \"apidog_lector\",\n  \"clave\": \"{{device_key}}\",\n  \"activo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"dispositivo_id\", datos.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dispositivos/{{dispositivo_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dispositivos",
+                "{{dispositivo_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar o dar de baja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/dispositivos/{{dispositivo_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dispositivos",
+                "{{dispositivo_id}}",
+                ""
+              ]
+            },
+            "description": "Usar exclusivamente el ID de un registro descartable creado para esta prueba. Las relaciones protegidas pueden impedir la eliminación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Acceso UID",
+      "description": "",
+      "item": [
+        {
+          "name": "UID permitido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Device-ID",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Device-Key",
+                "value": "{{device_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/uid/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "uid",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"{{uid}}\",\n  \"acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Decisión permitido\", () => pm.expect(pm.response.json().resultado).to.eql(\"permitido\"));",
+                  "const respuesta = pm.response.json();",
+                  "if (respuesta.intento_id) pm.environment.set(\"intento_id\", respuesta.intento_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UID denegado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Device-ID",
+                "value": "{{device_id_lateral}}"
+              },
+              {
+                "key": "X-Device-Key",
+                "value": "{{device_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/uid/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "uid",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"{{uid}}\",\n  \"acceso\": {{acceso_lateral_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Decisión denegado\", () => pm.expect(pm.response.json().resultado).to.eql(\"denegado\"));",
+                  "const respuesta = pm.response.json();",
+                  "if (respuesta.intento_id) pm.environment.set(\"intento_id\", respuesta.intento_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Acceso móvil",
+      "description": "",
+      "item": [
+        {
+          "name": "Móvil permitido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/movil/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "movil",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Decisión permitido\", () => pm.expect(pm.response.json().resultado).to.eql(\"permitido\"));",
+                  "const respuesta = pm.response.json();",
+                  "if (respuesta.intento_id) pm.environment.set(\"intento_id\", respuesta.intento_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Móvil denegado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/movil/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "movil",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acceso\": {{acceso_lateral_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Decisión denegado\", () => pm.expect(pm.response.json().resultado).to.eql(\"denegado\"));",
+                  "const respuesta = pm.response.json();",
+                  "if (respuesta.intento_id) pm.environment.set(\"intento_id\", respuesta.intento_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Invitaciones QR",
+      "description": "Emitir con un administrador del terreno y una Persona invitada. Canjear dos veces el mismo código.",
+      "item": [
+        {
+          "name": "Listar invitaciones",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/invitaciones/?ordering=-emitida_en&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "invitaciones",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "-emitida_en"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear invitación",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/invitaciones/crear/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "invitaciones",
+                "crear",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invitado\": {{invitado_id}},\n  \"punto_acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"invitacion_id\", datos.id);",
+                  "  pm.environment.set(\"codigo_qr\", datos.codigo_qr);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar invitación",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/invitaciones/{{invitacion_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "invitaciones",
+                "{{invitacion_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener PNG QR",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/invitaciones/{{invitacion_id}}/qr/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "invitaciones",
+                "{{invitacion_id}}",
+                "qr",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Punto incorrecto sin consumo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/invitacion/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "invitacion",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo_qr\": \"{{codigo_qr}}\",\n  \"acceso\": {{acceso_lateral_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Decisión denegado\", () => pm.expect(pm.response.json().resultado).to.eql(\"denegado\"));",
+                  "const respuesta = pm.response.json();",
+                  "if (respuesta.intento_id) pm.environment.set(\"intento_id\", respuesta.intento_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QR permitido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/invitacion/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "invitacion",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo_qr\": \"{{codigo_qr}}\",\n  \"acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Decisión permitido\", () => pm.expect(pm.response.json().resultado).to.eql(\"permitido\"));",
+                  "const respuesta = pm.response.json();",
+                  "if (respuesta.intento_id) pm.environment.set(\"intento_id\", respuesta.intento_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QR reutilizado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/invitacion/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "invitacion",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo_qr\": \"{{codigo_qr}}\",\n  \"acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Decisión denegado\", () => pm.expect(pm.response.json().resultado).to.eql(\"denegado\"));",
+                  "const respuesta = pm.response.json();",
+                  "if (respuesta.intento_id) pm.environment.set(\"intento_id\", respuesta.intento_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Duración y revocación",
+      "description": "Usar un terreno de prueba. El PATCH actual también recalcula todas sus invitaciones pendientes vigentes. El ajuste individual queda pendiente.",
+      "item": [
+        {
+          "name": "Cambiar duración del terreno",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/terrenos/{{terreno_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "terrenos",
+                "{{terreno_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"duracion_invitacion_minutos\": 45\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Emitir invitación para revocar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/invitaciones/crear/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "invitaciones",
+                "crear",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invitado\": {{invitado_id}},\n  \"punto_acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const datos = pm.response.json();",
+                  "  pm.environment.set(\"invitacion_revocar_id\", datos.id);",
+                  "  pm.environment.set(\"codigo_qr_revocado\", datos.codigo_qr);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revocar invitación",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/invitaciones/{{invitacion_revocar_id}}/revocar/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "invitaciones",
+                "{{invitacion_revocar_id}}",
+                "revocar",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QR revocado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/invitacion/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "invitacion",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 201.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo_qr\": \"{{codigo_qr_revocado}}\",\n  \"acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Decisión denegado\", () => pm.expect(pm.response.json().resultado).to.eql(\"denegado\"));",
+                  "const respuesta = pm.response.json();",
+                  "if (respuesta.intento_id) pm.environment.set(\"intento_id\", respuesta.intento_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Historial",
+      "description": "Usar admin del terreno para auditar los seis casos. Guardar intento_id de cada respuesta antes de ejecutar el siguiente.",
+      "item": [
+        {
+          "name": "Listar historial",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/intentos-acceso/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "intentos-acceso",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registro persistido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/intentos-acceso/{{intento_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "intentos-acceso",
+                "{{intento_id}}",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filtrar QR denegados",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/intentos-acceso/?medio=qr&resultado=denegado&ordering=-fecha&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "intentos-acceso",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "medio",
+                  "value": "qr"
+                },
+                {
+                  "key": "resultado",
+                  "value": "denegado"
+                },
+                {
+                  "key": "ordering",
+                  "value": "-fecha"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Paginación y ordenamiento",
+      "description": "",
+      "item": [
+        {
+          "name": "Segunda página del historial",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/intentos-acceso/?ordering=-fecha&page=2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "intentos-acceso",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "-fecha"
+                },
+                {
+                  "key": "page",
+                  "value": "2"
+                }
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Personas ordenadas por apellido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/personas/?ordering=apellido,id&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "apellido,id"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Terrenos ordenados por nombre",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/terrenos/?ordering=nombre,id&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "terrenos",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "nombre,id"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "HTTP esperado 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Validaciones y permisos",
+      "description": "",
+      "item": [
+        {
+          "name": "Móvil sin JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/movil/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "movil",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 401.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UID sin lector",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/uid/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "uid",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 401.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"{{uid}}\",\n  \"acceso\": {{acceso_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QR con ID inválido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/invitacion/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "invitacion",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 400.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo_qr\": \"codigo-de-prueba\",\n  \"acceso\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Persona con nombre inválido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/personas/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                ""
+              ]
+            },
+            "description": "Ejecutar como superusuario.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificador\": \"DEMO-INVALIDA\",\n  \"nombre\": \"Al\",\n  \"apellido\": \"Prueba\",\n  \"fecha_nacimiento\": \"1990-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historial protegido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/intentos-acceso/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "intentos-acceso",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 405.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 405\", () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Orden inválido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/intentos-acceso/?ordering=no_existe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "intentos-acceso",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "no_existe"
+                }
+              ]
+            },
+            "description": "HTTP esperado 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ruta inexistente con DEBUG=false",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/ruta-inexistente/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ruta-inexistente",
+                ""
+              ]
+            },
+            "description": "HTTP esperado 404.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

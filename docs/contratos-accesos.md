@@ -4,6 +4,8 @@ Este documento es el acuerdo técnico entre ambos integrantes para evitar duplic
 conflictos y dependencias circulares entre las aplicaciones `personas/`, `accesos/`
 y `propiedades/` / `invitaciones/`.
 
+El [registro de integración](integracion-final.md) describe el comportamiento verificado de la rama integrada, las rutas de QR vigentes y las diferencias pendientes frente a este acuerdo.
+
 ## 1. Responsabilidades definitivas
 
 | Área | Nicolás | Carlos |

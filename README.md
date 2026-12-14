@@ -114,6 +114,16 @@ Ejemplo combinado: `GET /api/intentos-acceso/?resultado=denegado&acceso=1&fecha_
 
 La colección Apidog de Clase 4 conserva el contrato de esa entrega. Para probar el acceso móvil en esta rama, usar la ruta y el cuerpo documentados arriba.
 
+## Integración de propiedades e invitaciones
+
+La rama `integration/smartconnect-final` añade `GET /api/asignaciones-terrenos/` y el CRUD correspondiente. El administrador de terreno puede gestionar RFID para titulares vinculados a sus terrenos mediante una asignación vigente de vivienda o de terreno. UID y móvil siguen evaluando la autorización explícita del punto.
+
+Ejecutar `python manage.py seed_demo --con-semillas-carlos` en una SQLite independiente para cargar un conjunto adicional de propiedades, asignaciones de terreno y dos intentos QR de demostración. Para reproducir el canje, emitir una invitación nueva mediante `POST /api/invitaciones/crear/` con JWT y `{"invitado": 12, "punto_acceso": 1}` ajustando los IDs al entorno. El invitado puede ser una Persona sin cuenta. Usar `GET /api/invitaciones/{id}/qr/` con el JWT autorizado para mostrar la imagen. Enviar `{"codigo_qr": "…", "acceso": 1}` a `POST /api/accesos/invitacion/` sin JWT. Un intento registrado devuelve `201` y la decisión en `resultado`. Consultar el registro por `intento_id` usando el historial autorizado.
+
+Importar la [colección de integración](docs/apidog/SmartConnect.Final.postman_collection.json) y seguir el [orden de ejecución](docs/apidog/FINAL.md). El [informe de integración](docs/integracion-final.md) detalla las diferencias de contratos, los diagramas pendientes y el estado de AWS. La URL pública queda pendiente de infraestructura y dominio confirmados. [Guía de despliegue](deploy/README.md)
+
+Documentos de cierre. [Informe técnico de revisión](docs/informe/SmartConnect_Informe_Revision.pdf) · [Matriz de cumplimiento](docs/matriz-cumplimiento.md) · [Guion de defensa](docs/defensa.md)
+
 ## Variables de entorno y preparación de producción
 
 Los valores del entorno prevalecen sobre `.env`. Mantener las claves de aplicación, base de datos y lectores fuera del repositorio y de los logs. Usar encabezados para JWT y credenciales de lectores, y configurar el proxy y el servidor para que omitan encabezados sensibles, cuerpos de autenticación y consultas que contengan secretos de los logs.
