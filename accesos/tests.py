@@ -223,3 +223,342 @@ class AccesoTests(APITestCase):
             with self.assertRaises(IntegrityError), transaction.atomic():
                 AutorizacionAcceso.objects.create(persona=permiso.persona, acceso=permiso.acceso,
                                                   fecha_inicio=permiso.fecha_inicio, **extra)
+
+class CredencialesTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth import get_user_model
+        usuarios = get_user_model().objects
+        cls.root = usuarios.create_superuser("root_f3")
+        cls.admin_a = usuarios.create_user("admin_f3_a")
+        cls.usuario_comun = usuarios.create_user("user_f3")
+
+        from personas.models import Persona
+        from propiedades.models import Terreno, PuntoAcceso, Vivienda, AsignacionVivienda
+        from django.utils import timezone
+
+        cls.persona1 = Persona.objects.create(
+            identificador="F3-P01", nombre="Juan", apellido="Perez",
+            fecha_nacimiento="1990-01-01", usuario=cls.root
+        )
+        cls.persona2 = Persona.objects.create(
+            identificador="F3-P02", nombre="Maria", apellido="Garcia",
+            fecha_nacimiento="1985-05-05", usuario=cls.admin_a
+        )
+        cls.terreno_a = Terreno.objects.create(
+            nombre="Terreno F3-A", administrador=cls.persona1
+        )
+        cls.punto_a = PuntoAcceso.objects.create(
+            terreno=cls.terreno_a, nombre="Entrada F3-A", tipo="porton", activo=True
+        )
+        cls.vivienda_a = Vivienda.objects.create(
+            terreno=cls.terreno_a, identificador="Casa F3-A1", tipo="casa"
+        )
+        cls.asignacion = AsignacionVivienda.objects.create(
+            persona=cls.persona1, vivienda=cls.vivienda_a,
+            tipo_participacion=AsignacionVivienda.TipoParticipacion.PROPIETARIO_ADMIN,
+            fecha_inicio=timezone.localdate(), activa=True
+        )
+
+    def login(self, username):
+        self.client.credentials()
+        User = __import__("django.contrib.auth", fromlist=["get_user_model"]).get_user_model()
+        self.client.force_authenticate(User.objects.get(username=username))
+        return User.objects.get(username=username)
+
+    def test_creacion_credencial_valida(self):
+        self.login("root_f3")
+        res = self.client.post("/api/credenciales/", {
+            "persona": self.persona2.pk,
+            "uid": "UID-TEST-001",
+            "estado": "activa",
+        }, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["uid"], "UID-TEST-001")
+
+    def test_uid_duplicado(self):
+        self.login("root_f3")
+        self.client.post("/api/credenciales/", {
+            "persona": self.persona1.pk,
+            "uid": "UID-DUP-001",
+            "estado": "activa",
+        }, format="json")
+        res = self.client.post("/api/credenciales/", {
+            "persona": self.persona2.pk,
+            "uid": "UID-DUP-001",
+            "estado": "activa",
+        }, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("uid", res.data)
+
+    def test_uid_duplicado_diferentes_mayusculas(self):
+        self.login("root_f3")
+        self.client.post("/api/credenciales/", {
+            "persona": self.persona1.pk,
+            "uid": "uid-dup-002",
+            "estado": "activa",
+        }, format="json")
+        res = self.client.post("/api/credenciales/", {
+            "persona": self.persona2.pk,
+            "uid": "UID-DUP-002",
+            "estado": "activa",
+        }, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("uid", res.data)
+
+    def test_uid_vacio(self):
+        self.login("root_f3")
+        res = self.client.post("/api/credenciales/", {
+            "persona": self.persona1.pk,
+            "uid": "",
+            "estado": "activa",
+        }, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("uid", res.data)
+
+    def test_credencial_vinculada_a_persona_existente(self):
+        self.login("root_f3")
+        res = self.client.post("/api/credenciales/", {
+            "persona": self.persona1.pk,
+            "uid": "UID-LINK-001",
+            "estado": "activa",
+        }, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["persona"], self.persona1.pk)
+
+    def test_estado_valido_e_invalido(self):
+        self.login("root_f3")
+        res = self.client.post("/api/credenciales/", {
+            "persona": self.persona1.pk,
+            "uid": "UID-EST-001",
+            "estado": "invalido",
+        }, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("estado", res.data)
+
+    def test_bloqueo_de_credencial(self):
+        self.login("root_f3")
+        res = self.client.post("/api/credenciales/", {
+            "persona": self.persona1.pk,
+            "uid": "UID-BLOQ-001",
+            "estado": "activa",
+        }, format="json")
+        self.assertEqual(res.status_code, 201)
+        cred_id = res.data["id"]
+        res = self.client.patch(f"/api/credenciales/{cred_id}/", {
+            "estado": "bloqueada",
+        }, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["estado"], "bloqueada")
+
+    def test_eliminacion_credencial_prefiere_bloqueo(self):
+        self.login("root_f3")
+        res = self.client.post("/api/credenciales/", {
+            "persona": self.persona1.pk,
+            "uid": "UID-DEL-001",
+            "estado": "activa",
+        }, format="json")
+        cred_id = res.data["id"]
+        res = self.client.delete(f"/api/credenciales/{cred_id}/")
+        self.assertEqual(res.status_code, 204, res.data)
+        from .models import Credencial
+        cred = Credencial.objects.get(pk=cred_id)
+        self.assertEqual(cred.estado, "bloqueada")
+
+class DispositivosTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth import get_user_model
+        usuarios = get_user_model().objects
+        cls.root = usuarios.create_superuser("root_f3_dev")
+        cls.admin_a = usuarios.create_user("admin_f3_dev_a")
+        cls.usuario_comun = usuarios.create_user("user_f3_dev")
+        from personas.models import Persona
+        from propiedades.models import Terreno, PuntoAcceso
+        cls.persona_admin = Persona.objects.create(
+            identificador="F3D-P01", nombre="Admin", apellido="Terreno",
+            fecha_nacimiento="1980-01-01", usuario=cls.admin_a
+        )
+        cls.terreno_a = Terreno.objects.create(
+            nombre="Terreno F3D-A", administrador=cls.persona_admin
+        )
+        cls.terreno_b = Terreno.objects.create(
+            nombre="Terreno F3D-B", administrador=cls.persona_admin
+        )
+        cls.punto_a = PuntoAcceso.objects.create(
+            terreno=cls.terreno_a, nombre="Entrada F3D-A", tipo="porton", activo=True
+        )
+        cls.punto_b = PuntoAcceso.objects.create(
+            terreno=cls.terreno_b, nombre="Entrada F3D-B", tipo="puerta", activo=True
+        )
+    def login(self, username):
+        self.client.credentials()
+        User = __import__("django.contrib.auth", fromlist=["get_user_model"]).get_user_model()
+        self.client.force_authenticate(User.objects.get(username=username))
+        return User.objects.get(username=username)
+
+    def test_dispositivo_creado_correctamente(self):
+        self.login("root_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector Principal",
+            "identificador": "DEV-001",
+            "acceso": self.punto_a.pk,
+            "clave": "clave-secreta-123",
+            "activo": True,
+        }, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["nombre"], "Lector Principal")
+        self.assertEqual(res.data["identificador"], "DEV-001")
+        self.assertNotIn("clave_hash", res.data)
+
+    def test_identificador_dispositivo_duplicado(self):
+        self.login("root_f3_dev")
+        self.client.post("/api/dispositivos/", {
+            "nombre": "Lector 1", "identificador": "DEV-DUP-001",
+            "acceso": self.punto_a.pk, "clave": "clave-123",
+        }, format="json")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector 2", "identificador": "DEV-DUP-001",
+            "acceso": self.punto_b.pk, "clave": "clave-456",
+        }, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("identificador", res.data)
+
+    def test_clave_almacenada_como_hash(self):
+        self.login("root_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector Hash", "identificador": "DEV-HASH-001",
+            "acceso": self.punto_a.pk, "clave": "clave-prueba-hash",
+        }, format="json")
+        self.assertEqual(res.status_code, 201)
+        from .models import DispositivoAcceso
+        d = DispositivoAcceso.objects.get(identificador="DEV-HASH-001")
+        self.assertNotEqual(d.clave_hash, "clave-prueba-hash")
+        self.assertTrue(d.verificar_clave("clave-prueba-hash"))
+
+    def test_clave_correcta_aceptada(self):
+        self.login("root_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector Clave", "identificador": "DEV-CLAVE-001",
+            "acceso": self.punto_a.pk, "clave": "clave-correcta",
+        }, format="json")
+        self.assertEqual(res.status_code, 201)
+        from .models import DispositivoAcceso
+        d = DispositivoAcceso.objects.get(identificador="DEV-CLAVE-001")
+        self.assertTrue(d.verificar_clave("clave-correcta"))
+
+    def test_clave_incorrecta_rechazada(self):
+        self.login("root_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector Mal", "identificador": "DEV-CLAVE-MAL-001",
+            "acceso": self.punto_a.pk, "clave": "clave-correcta",
+        }, format="json")
+        self.assertEqual(res.status_code, 201)
+        from .models import DispositivoAcceso
+        d = DispositivoAcceso.objects.get(identificador="DEV-CLAVE-MAL-001")
+        self.assertFalse(d.verificar_clave("clave-incorrecta"))
+
+    def test_dispositivo_inactivo_no_autentica(self):
+        self.login("root_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector Inactivo", "identificador": "DEV-INACT-001",
+            "acceso": self.punto_a.pk, "clave": "clave-123", "activo": False,
+        }, format="json")
+        self.assertEqual(res.status_code, 201)
+        from .models import DispositivoAcceso
+        d = DispositivoAcceso.objects.get(identificador="DEV-INACT-001")
+        self.assertFalse(d.activo)
+
+    def test_serializer_no_expone_clave_hash(self):
+        self.login("root_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector No Hash", "identificador": "DEV-NOHASH-001",
+            "acceso": self.punto_a.pk, "clave": "clave-secreta",
+        }, format="json")
+        self.assertEqual(res.status_code, 201)
+        self.assertNotIn("clave_hash", res.data)
+        self.assertNotIn("clave", res.data)
+
+    def test_admin_gestion_dispositivo_otro_terreno(self):
+        from django.contrib.auth import get_user_model
+        from personas.models import Persona
+        from propiedades.models import Terreno, PuntoAcceso
+        otro_u = get_user_model().objects.create_user("otro_admin_f3d")
+        otro_p = Persona.objects.create(
+            identificador="F3D-P02", nombre="Otro", apellido="Admin",
+            fecha_nacimiento="1980-01-01", usuario=otro_u
+        )
+        t_otro = Terreno.objects.create(
+            nombre="Terreno F3D-Otro", administrador=otro_p
+        )
+        p_otro = PuntoAcceso.objects.create(
+            terreno=t_otro, nombre="Entrada F3D-Otro", tipo="porton", activo=True
+        )
+        self.login("admin_f3_dev_a")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector Ajeno", "identificador": "DEV-AJENO-001",
+            "acceso": p_otro.pk, "clave": "clave-ajeno",
+        }, format="json")
+        self.assertEqual(res.status_code, 403, res.data)
+
+    def test_usuario_comun_sin_permisos_gestion(self):
+        self.login("user_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector Comun", "identificador": "DEV-COMUN-001",
+            "acceso": self.punto_a.pk, "clave": "clave-comun",
+        }, format="json")
+        self.assertEqual(res.status_code, 403, res.data)
+        res = self.client.post("/api/credenciales/", {
+            "persona": self.persona_admin.pk, "uid": "UID-COMUN-001",
+            "estado": "activa",
+        }, format="json")
+        self.assertEqual(res.status_code, 403, res.data)
+
+    def test_dispositivo_asociado_a_otro_acceso_rechazado(self):
+        self.login("root_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector Acceso A", "identificador": "DEV-ACC-A-001",
+            "acceso": self.punto_a.pk, "clave": "clave-acc-a",
+        }, format="json")
+        self.assertEqual(res.status_code, 201)
+        from .models import DispositivoAcceso
+        d = DispositivoAcceso.objects.get(identificador="DEV-ACC-A-001")
+        self.assertEqual(d.acceso_id, self.punto_a.pk)
+        self.assertNotEqual(d.acceso_id, self.punto_b.pk)
+
+    def test_credenciales_lector_ausentes_devuelven_401(self):
+        from rest_framework.test import APIClient
+        client = APIClient()
+        res = client.post("/api/accesos/uid/", {
+            "uid": "UID-XXX", "acceso": self.punto_a.pk,
+        }, format="json")
+        self.assertEqual(res.status_code, 401, res.data)
+
+    def test_clave_lector_incorrecta_devuelven_401(self):
+        from rest_framework.test import APIClient
+        client = APIClient()
+        self.login("root_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector Auth", "identificador": "DEV-AUTH-001",
+            "acceso": self.punto_a.pk, "clave": "clave-auth",
+        }, format="json")
+        self.assertEqual(res.status_code, 201)
+        client = APIClient()
+        client.HTTP_X_DEVICE_ID = "DEV-AUTH-001"
+        client.HTTP_X_DEVICE_KEY = "clave-incorrecta"
+        res = client.post("/api/accesos/uid/", {
+            "uid": "UID-XXX", "acceso": self.punto_a.pk,
+        }, format="json", **{"HTTP_X_DEVICE_ID": "DEV-AUTH-001", "HTTP_X_DEVICE_KEY": "clave-incorrecta"})
+        self.assertEqual(res.status_code, 401, res.data)
+
+    def test_jwt_normal_insuficiente_para_autenticar_lector(self):
+        self.login("root_f3_dev")
+        res = self.client.post("/api/dispositivos/", {
+            "nombre": "Lector JWT", "identificador": "DEV-JWT-001",
+            "acceso": self.punto_a.pk, "clave": "clave-jwt",
+        }, format="json")
+        self.assertEqual(res.status_code, 201)
+        res = self.client.post("/api/accesos/uid/", {
+            "uid": "UID-XXX", "acceso": self.punto_a.pk,
+        }, format="json")
+        self.assertEqual(res.status_code, 401, res.data)

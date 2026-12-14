@@ -1,16 +1,34 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from rest_framework import generics, status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework import generics, status, viewsets
+from rest_framework.exceptions import PermissionDenied, ValidationError, AuthenticationFailed
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from propiedades.models import PuntoAcceso
-from propiedades.permissions import obtener_persona
-from .models import IntentoAcceso
-from .serializers import FiltrosHistorial, IntentoSerializer, SolicitudIntento
-from .services import registrar_intento
+from propiedades.permissions import obtener_persona, terrenos_visibles
+from .models import IntentoAcceso, Credencial, DispositivoAcceso
+from .serializers import (
+    FiltrosHistorial,
+    IntentoSerializer,
+    SolicitudIntento,
+    CredencialSerializer,
+    DispositivoAccesoSerializer,
+    SolicitudUID,
+)
+from .services import registrar_intento, puede_acceder
+from .auth import AutenticacionLector
+from .permissions import (
+    PermisoCredencial,
+    PermisoDispositivoAcceso,
+    es_administrador_terreno,
+    terrenos_de,
+)
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from config.pagination import PaginaEstandar
 
 
 class PaginaHistorial(PageNumberPagination):
@@ -56,3 +74,183 @@ class HistorialView(generics.ListAPIView):
         if "fecha_hasta" in datos:
             historial = historial.filter(fecha__date__lte=datos.pop("fecha_hasta"))
         return historial.filter(**datos).order_by("-fecha", "-id")
+
+
+class CredencialViewSet(viewsets.ModelViewSet):
+    queryset = Credencial.objects.all().order_by("-fecha_creacion", "-id")
+    serializer_class = CredencialSerializer
+    pagination_class = PaginaEstandar
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [
+        IsAuthenticated,
+        PermisoCredencial,
+    ]
+
+    def get_queryset(self):
+        qs = Credencial.objects.all().order_by("-fecha_creacion", "-id")
+        usuario = self.request.user
+        if usuario.is_superuser:
+            return qs
+        if not es_administrador_terreno(usuario):
+            return qs.none()
+        # Filtrar por alcance de terrenos administrados (sin AsignacionTerreno de Carlos,
+        # se usa AsignacionVivienda para inferir el alcance; si no existe, devolver none)
+        try:
+            from propiedades.models import AsignacionVivienda
+            personas_en_alcance = AsignacionVivienda.objects.filter(
+                activa=True,
+            ).values_list("persona_id", flat=True).distinct()
+            return qs.filter(persona_id__in=personas_en_alcance)
+        except ImportError:
+            return qs.none()
+
+    def perform_destroy(self, instance):
+        # Preferir desactivación sobre eliminación para preservar trazabilidad
+        instance.estado = Credencial.Estado.BLOQUEADA
+        instance.save()
+
+
+class DispositivoAccesoViewSet(viewsets.ModelViewSet):
+    queryset = DispositivoAcceso.objects.all().order_by("-fecha_creacion", "-id")
+    serializer_class = DispositivoAccesoSerializer
+    pagination_class = PaginaEstandar
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [
+        IsAuthenticated,
+        PermisoDispositivoAcceso,
+    ]
+
+    def get_queryset(self):
+        qs = DispositivoAcceso.objects.all().order_by("-fecha_creacion", "-id")
+        usuario = self.request.user
+        if usuario.is_superuser:
+            return qs
+        if not es_administrador_terreno(usuario):
+            return qs.none()
+        return qs.filter(acceso__terreno_id__in=terrenos_de(usuario).values_list("id", flat=True))
+
+    def perform_destroy(self, instance):
+        # Preferir desactivación sobre eliminación para preservar trazabilidad
+        instance.activo = False
+        instance.save()
+
+
+class AccesoUIDView(APIView):
+    """
+    Endpoint para acceso mediante UID de credencial RFID.
+
+    Autenticación: únicamente mediante credenciales de dispositivo
+    (encabezados X-Device-ID y X-Device-Key). No se acepta JWT de usuario.
+
+    Flujo:
+        1. Autenticar dispositivo.
+        2. Validar estructura del JSON.
+        3. Comprobar existencia del acceso.
+        4. Verificar que el dispositivo corresponde al acceso.
+        5. Buscar la credencial UID.
+        6. Identificar al titular.
+        7. Comprobar estado de credencial y persona.
+        8. Consultar autorización (puede_acceder).
+        9. Determinar resultado y motivo.
+        10. Registrar el intento.
+        11. Devolver respuesta JSON.
+    """
+
+    authentication_classes = [AutenticacionLector]
+    permission_classes = []
+
+    def post(self, request):
+        # 1. Autenticación del lector (ya realizada por la clase de autenticación)
+        dispositivo = request.user
+        if not isinstance(dispositivo, DispositivoAcceso):
+            raise AuthenticationFailed("Autenticación de lector ausente o inválida.")
+
+        # 2. Validar estructura del JSON
+        entrada = SolicitudUID(data=request.data)
+        if not entrada.is_valid():
+            return Response(entrada.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        uid = entrada.validated_data["uid"]
+        acceso_id = entrada.validated_data["acceso"]
+
+        # 3. Comprobar existencia del acceso
+        acceso = get_object_or_404(PuntoAcceso, pk=acceso_id)
+
+        # 4. Verificar que el dispositivo corresponde al acceso solicitado
+        if dispositivo.acceso_id != acceso.id:
+            return Response(
+                {"error": "El dispositivo no corresponde al acceso solicitado."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # 5. Buscar la credencial UID
+        try:
+            credencial = Credencial.objects.get(uid=uid)
+        except Credencial.DoesNotExist:
+            # UID desconocido: intento denegado sin persona identificada
+            intento = registrar_intento(
+                acceso=acceso,
+                medio=IntentoAcceso.Medio.UID,
+                resultado=IntentoAcceso.Resultado.DENEGADO,
+                motivo="UID desconocido",
+                persona=None,
+            )
+            return Response(
+                IntentoSerializer(intento).data,
+                status=status.HTTP_201_CREATED,
+            )
+
+        # 6. Identificar al titular
+        persona = credencial.persona
+
+        # 7. Comprobar estado de credencial y persona
+        if credencial.estado != Credencial.Estado.ACTIVA:
+            intento = registrar_intento(
+                acceso=acceso,
+                medio=IntentoAcceso.Medio.UID,
+                resultado=IntentoAcceso.Resultado.DENEGADO,
+                motivo="Credencial bloqueada",
+                persona=persona,
+            )
+            return Response(
+                IntentoSerializer(intento).data,
+                status=status.HTTP_201_CREATED,
+            )
+
+        if not persona.activo:
+            intento = registrar_intento(
+                acceso=acceso,
+                medio=IntentoAcceso.Medio.UID,
+                resultado=IntentoAcceso.Resultado.DENEGADO,
+                motivo="Persona inactiva",
+                persona=persona,
+            )
+            return Response(
+                IntentoSerializer(intento).data,
+                status=status.HTTP_201_CREATED,
+            )
+
+        # 8. Consultar la autorización implementada por Carlos
+        decision = puede_acceder(persona, acceso)
+
+        # 9. Determinar resultado y motivo
+        if decision["permitido"]:
+            resultado = IntentoAcceso.Resultado.PERMITIDO
+        else:
+            resultado = IntentoAcceso.Resultado.DENEGADO
+        motivo = decision["motivo"]
+
+        # 10. Registrar el intento
+        intento = registrar_intento(
+            acceso=acceso,
+            medio=IntentoAcceso.Medio.UID,
+            resultado=resultado,
+            motivo=motivo,
+            persona=persona,
+        )
+
+        # 11. Devolver respuesta JSON
+        return Response(
+            IntentoSerializer(intento).data,
+            status=status.HTTP_201_CREATED,
+        )
