@@ -1,0 +1,134 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="smartconnect-cierre" name="Modelo entidad–relación">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="2600" pageHeight="1550">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="titulo" value="&lt;b&gt;SmartConnect API · Modelo entidad–relación&lt;/b&gt;&lt;br&gt;PK: clave primaria · FK: clave foránea · NULL: relación opcional · 0..N: cero o más" style="text;html=1;align=left;verticalAlign=middle;fontColor=#173C66;fontSize=24;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="45" y="25" width="1600" height="60" />
+        </mxCell>
+        <mxCell id="auth.User" value="&lt;b&gt;User&lt;/b&gt;&lt;hr&gt;id PK" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#DCEBFB;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="50" y="125" width="375" height="68" />
+        </mxCell>
+        <mxCell id="personas.Persona" value="&lt;b&gt;Persona&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;usuario FK → User NULL UNIQUE&lt;br&gt;identificador UNIQUE&lt;br&gt;nombre&lt;br&gt;apellido" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#DCEBFB;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="475" y="125" width="375" height="140" />
+        </mxCell>
+        <mxCell id="personas.RelacionPersonal" value="&lt;b&gt;RelacionPersonal&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;persona_origen FK → Persona&lt;br&gt;persona_destino FK → Persona" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#DCEBFB;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="900" y="125" width="375" height="104" />
+        </mxCell>
+        <mxCell id="propiedades.Terreno" value="&lt;b&gt;Terreno&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;nombre&lt;br&gt;duracion_invitacion_minutos&lt;br&gt;administrador FK → Persona NULL&lt;br&gt;Duración inicial 30; API y admin validan 1 a 1440" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#DEF1E6;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="50" y="590" width="375" height="140" />
+        </mxCell>
+        <mxCell id="propiedades.Vivienda" value="&lt;b&gt;Vivienda&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;terreno FK → Terreno&lt;br&gt;identificador&lt;br&gt;UNIQUE (terreno, identificador)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#DEF1E6;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="475" y="590" width="375" height="122" />
+        </mxCell>
+        <mxCell id="propiedades.PuntoAcceso" value="&lt;b&gt;PuntoAcceso&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;terreno FK → Terreno&lt;br&gt;nombre&lt;br&gt;UNIQUE (terreno, nombre)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#DEF1E6;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="900" y="590" width="375" height="122" />
+        </mxCell>
+        <mxCell id="propiedades.AsignacionTerreno" value="&lt;b&gt;AsignacionTerreno&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;persona FK → Persona&lt;br&gt;terreno FK → Terreno&lt;br&gt;UNIQUE activa (persona, terreno)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#FFF0D2;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1325" y="125" width="375" height="122" />
+        </mxCell>
+        <mxCell id="propiedades.AsignacionVivienda" value="&lt;b&gt;AsignacionVivienda&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;persona FK → Persona&lt;br&gt;vivienda FK → Vivienda&lt;br&gt;UNIQUE activa (persona, vivienda, tipo_participacion)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#FFF0D2;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1325" y="590" width="375" height="122" />
+        </mxCell>
+        <mxCell id="accesos.AutorizacionAcceso" value="&lt;b&gt;AutorizacionAcceso&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;persona FK → Persona&lt;br&gt;acceso FK → PuntoAcceso&lt;br&gt;estado&lt;br&gt;vigente_desde&lt;br&gt;vigente_hasta NULL&lt;br&gt;requiere_asignacion&lt;br&gt;UNIQUE estado activo (persona, acceso, requiere_asignacion)&lt;br&gt;CHECK vigente_hasta NULL o ≥ vigente_desde" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#FFF0D2;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1750" y="125" width="375" height="212" />
+        </mxCell>
+        <mxCell id="accesos.Credencial" value="&lt;b&gt;Credencial&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;persona FK → Persona&lt;br&gt;uid UNIQUE&lt;br&gt;estado&lt;br&gt;CHECK estado ∈ {activa, bloqueada}&lt;br&gt;INDEX (persona, estado)&lt;br&gt;INDEX (uid)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#FFF0D2;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="2175" y="125" width="375" height="176" />
+        </mxCell>
+        <mxCell id="accesos.DispositivoAcceso" value="&lt;b&gt;DispositivoAcceso&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;nombre&lt;br&gt;identificador UNIQUE&lt;br&gt;acceso FK → PuntoAcceso&lt;br&gt;clave_hash&lt;br&gt;INDEX (acceso, activo)&lt;br&gt;INDEX (identificador)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#FFF0D2;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="2175" y="590" width="375" height="176" />
+        </mxCell>
+        <mxCell id="invitaciones.Invitacion" value="&lt;b&gt;Invitacion&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;solicitante FK → Persona&lt;br&gt;invitado FK → Persona NULL&lt;br&gt;nombre_invitado&lt;br&gt;punto_acceso FK → PuntoAcceso&lt;br&gt;codigo_qr UNIQUE&lt;br&gt;emitida_en&lt;br&gt;expira_en&lt;br&gt;estado&lt;br&gt;usada_en NULL&lt;br&gt;revocada_en NULL&lt;br&gt;revocada_por FK → User NULL&lt;br&gt;INDEX (estado, expira_en)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#EDE5F5;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="50" y="1055" width="375" height="284" />
+        </mxCell>
+        <mxCell id="invitaciones.HistorialDuracionTerreno" value="&lt;b&gt;HistorialDuracionTerreno&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;terreno FK → Terreno&lt;br&gt;invitacion FK → Invitacion NULL&lt;br&gt;duracion_anterior_minutos&lt;br&gt;duracion_nueva_minutos&lt;br&gt;cambiado_por FK → User&lt;br&gt;cambiado_en&lt;br&gt;CHECK duración anterior y nueva ≥ 1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#EDE5F5;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="475" y="1055" width="375" height="194" />
+        </mxCell>
+        <mxCell id="accesos.IntentoAcceso" value="&lt;b&gt;IntentoAcceso&lt;/b&gt;&lt;hr&gt;id PK&lt;br&gt;persona FK → Persona NULL&lt;br&gt;acceso FK → PuntoAcceso&lt;br&gt;terreno FK → Terreno&lt;br&gt;medio&lt;br&gt;resultado&lt;br&gt;invitacion FK → Invitacion NULL&lt;br&gt;solicitante FK → User NULL&lt;br&gt;CHECK medio ∈ {uid, movil, qr, legado}&lt;br&gt;CHECK resultado ∈ {permitido, denegado}&lt;br&gt;INDEX (persona, fecha DESC, id DESC)&lt;br&gt;INDEX (terreno, fecha DESC, id DESC)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontSize=13;strokeColor=#9AAFC4;fillColor=#EDE5F5;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="900" y="1055" width="375" height="266" />
+        </mxCell>
+        <mxCell id="personas.Persona.usuario" value="usuario · 0..1 / 0..1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToOne;startArrow=ERzeroToOne;" edge="1" source="auth.User" target="personas.Persona" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="personas.RelacionPersonal.persona_origen" value="persona_origen · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;entryX=0;entryY=0.25;exitX=1;exitY=0.25;" edge="1" source="personas.Persona" target="personas.RelacionPersonal" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="personas.RelacionPersonal.persona_destino" value="persona_destino · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;entryX=0;entryY=0.65;exitX=1;exitY=0.65;" edge="1" source="personas.Persona" target="personas.RelacionPersonal" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="propiedades.Terreno.administrador" value="administrador · 0..1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERzeroToOne;" edge="1" source="personas.Persona" target="propiedades.Terreno" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="propiedades.Vivienda.terreno" value="terreno · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.Terreno" target="propiedades.Vivienda" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="propiedades.PuntoAcceso.terreno" value="terreno · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.Terreno" target="propiedades.PuntoAcceso" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="propiedades.AsignacionTerreno.persona" value="persona · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="personas.Persona" target="propiedades.AsignacionTerreno" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="propiedades.AsignacionTerreno.terreno" value="terreno · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.Terreno" target="propiedades.AsignacionTerreno" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="propiedades.AsignacionVivienda.persona" value="persona · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="personas.Persona" target="propiedades.AsignacionVivienda" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="propiedades.AsignacionVivienda.vivienda" value="vivienda · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.Vivienda" target="propiedades.AsignacionVivienda" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="accesos.AutorizacionAcceso.persona" value="persona · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="personas.Persona" target="accesos.AutorizacionAcceso" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="accesos.AutorizacionAcceso.acceso" value="acceso · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.PuntoAcceso" target="accesos.AutorizacionAcceso" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="accesos.Credencial.persona" value="persona · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="personas.Persona" target="accesos.Credencial" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="accesos.DispositivoAcceso.acceso" value="acceso · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.PuntoAcceso" target="accesos.DispositivoAcceso" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="invitaciones.Invitacion.solicitante" value="solicitante · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;entryX=0.28;entryY=0;exitX=0.20;exitY=1;" edge="1" source="personas.Persona" target="invitaciones.Invitacion" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="invitaciones.Invitacion.invitado" value="invitado · 0..1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERzeroToOne;entryX=0.78;entryY=0;exitX=0.12;exitY=1;" edge="1" source="personas.Persona" target="invitaciones.Invitacion" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="invitaciones.Invitacion.punto_acceso" value="punto_acceso · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.PuntoAcceso" target="invitaciones.Invitacion" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="invitaciones.Invitacion.revocada_por" value="revocada_por · 0..1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERzeroToOne;" edge="1" source="auth.User" target="invitaciones.Invitacion" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="invitaciones.HistorialDuracionTerreno.terreno" value="terreno · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.Terreno" target="invitaciones.HistorialDuracionTerreno" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="invitaciones.HistorialDuracionTerreno.invitacion" value="invitacion · 0..1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERzeroToOne;" edge="1" source="invitaciones.Invitacion" target="invitaciones.HistorialDuracionTerreno" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="invitaciones.HistorialDuracionTerreno.cambiado_por" value="cambiado_por · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="auth.User" target="invitaciones.HistorialDuracionTerreno" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="accesos.IntentoAcceso.persona" value="persona · 0..1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERzeroToOne;" edge="1" source="personas.Persona" target="accesos.IntentoAcceso" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="accesos.IntentoAcceso.acceso" value="acceso · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.PuntoAcceso" target="accesos.IntentoAcceso" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="accesos.IntentoAcceso.terreno" value="terreno · 1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERmandOne;" edge="1" source="propiedades.Terreno" target="accesos.IntentoAcceso" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="accesos.IntentoAcceso.invitacion" value="invitacion · 0..1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERzeroToOne;entryX=0;entryY=0.7;exitX=1;exitY=0.8;" edge="1" source="invitaciones.Invitacion" target="accesos.IntentoAcceso" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="accesos.IntentoAcceso.solicitante" value="solicitante · 0..1 / 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#536F87;fontSize=11;endArrow=ERzeroToMany;startArrow=ERzeroToOne;" edge="1" source="auth.User" target="accesos.IntentoAcceso" parent="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

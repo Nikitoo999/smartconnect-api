@@ -21,4 +21,5 @@ urlpatterns = [
     path("api/", include("propiedades.urls")),
     path("api/", include("personas.urls")),
     path("api/", include("accesos.urls")),
+    path("api/", include("invitaciones.urls")),
 ]

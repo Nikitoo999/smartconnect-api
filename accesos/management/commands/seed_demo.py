@@ -11,15 +11,18 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from accesos.models import AutorizacionAcceso, Credencial, DispositivoAcceso, IntentoAcceso
+from accesos.qr import registrar_canje
 from accesos.services import evaluar_uid, puede_acceder, registrar_intento
+from invitaciones.services import crear_invitacion
 from personas.models import Persona, RelacionPersonal
-from propiedades.models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
+from propiedades.models import AsignacionTerreno, AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
 
 
 CUENTAS = ("admin_a", "admin_b", "residente", "residente_sin", "trabajador",
            "propietario", "sin_permiso", "sin_persona")
 LOTE = "SmartConnect / semillas Clase 4 v1"
 LOTE_ACCESOS = "SmartConnect / semillas accesos v2"
+LOTE_QR = "SmartConnect / semillas QR v1"
 CUENTAS_ACCESOS = {
     "sc4_superusuario": "SC4-008",
     "sc4_dueno": "SC4-009",
@@ -51,13 +54,34 @@ class Command(BaseCommand):
 
         base_nueva = self.cargar_base()
         accesos_nuevos = self.cargar_accesos()
+        self.asignar_trabajador_demo()
         if con_extension:
-            call_command("seed_propiedades", stdout=self.stdout, stderr=self.stderr)
+            call_command("seed_propiedades", count=1, stdout=self.stdout, stderr=self.stderr)
+            self.cargar_qr_demo()
         if base_nueva or accesos_nuevos:
             self.stdout.write(self.style.SUCCESS("Lote cargado."))
         else:
             self.stdout.write("Lote ya cargado. Se conservan los datos y claves existentes.")
         self.mostrar_ids()
+
+    def asignar_trabajador_demo(self):
+        persona = Persona.objects.get(identificador="SC4-005")
+        terreno = Terreno.objects.get(nombre="SC4 Parcela 001")
+        if not AsignacionTerreno.objects.filter(persona=persona, terreno=terreno).exists():
+            AsignacionTerreno.objects.create(persona=persona, terreno=terreno)
+
+    def cargar_qr_demo(self):
+        _, nuevo = Group.objects.get_or_create(name=LOTE_QR)
+        if not nuevo:
+            return
+        entrada = PuntoAcceso.objects.get(nombre="Entrada SC4-001", terreno__nombre="SC4 Parcela 001")
+        invitacion = crear_invitacion(
+            solicitante=entrada.terreno.administrador,
+            nombre_invitado="Invitado de demostración",
+            punto_acceso=entrada,
+        )
+        registrar_canje(invitacion.codigo_qr, entrada)
+        registrar_canje(invitacion.codigo_qr, entrada)
 
     def cargar_base(self):
         # El grupo, sin permisos, marca un lote confirmado junto con todas sus filas.
@@ -112,12 +136,12 @@ class Command(BaseCommand):
             AsignacionVivienda.objects.create(persona=personas[indice], vivienda=viviendas[0],
                                               tipo_participacion=tipo)
 
-        hoy = timezone.localdate()
+        ahora = timezone.now()
         for indice in (2, 4):
-            AutorizacionAcceso.objects.create(persona=personas[indice], acceso=puntos[0], fecha_inicio=hoy)
+            AutorizacionAcceso.objects.create(persona=personas[indice], acceso=puntos[0], vigente_desde=ahora)
         AutorizacionAcceso.objects.create(persona=personas[3], acceso=puntos[0],
-                                          fecha_inicio=hoy-timedelta(days=5), fecha_fin=hoy-timedelta(days=1))
-        AutorizacionAcceso.objects.create(persona=personas[3], acceso=puntos[2], activa=False)
+                                          vigente_desde=ahora-timedelta(days=5), vigente_hasta=ahora-timedelta(days=1))
+        AutorizacionAcceso.objects.create(persona=personas[3], acceso=puntos[2], estado=AutorizacionAcceso.Estado.REVOCADO)
         for numero in range(24):
             registrar_intento(personas[(2, 3, 4)[numero % 3]], puntos[0])
         registrar_intento(personas[6], puntos[1])

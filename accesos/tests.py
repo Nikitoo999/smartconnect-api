@@ -149,11 +149,12 @@ class AccesoTests(APITestCase):
         persona = self.login("residente_sin").persona
         self.intento(persona, self.a, "denegado")
         self.intento(persona, self.lateral, "denegado")
-        hoy = timezone.localdate()
+        ahora = timezone.now()
         permiso = AutorizacionAcceso.objects.create(persona=persona, acceso=self.b,
-                                                   fecha_inicio=hoy + timedelta(days=1))
+                                                   vigente_desde=ahora + timedelta(days=1))
         self.intento(persona, self.b, "denegado")
-        permiso.fecha_inicio = permiso.fecha_fin = hoy
+        permiso.vigente_desde = ahora
+        permiso.vigente_hasta = ahora + timedelta(minutes=1)
         permiso.save()
         self.intento(persona, self.b, "permitido")
         self.b.activo = False
@@ -311,11 +312,11 @@ class AccesoTests(APITestCase):
             self.assertEqual(self.client.get(self.ruta, filtro).data["count"], total)
 
     def test_restricciones_de_autorizacion(self):
-        permiso = AutorizacionAcceso.objects.filter(activa=True, fecha_fin=None).first()
-        for extra in ({}, {"activa": False, "fecha_fin": permiso.fecha_inicio-timedelta(days=1)}):
+        permiso = AutorizacionAcceso.objects.filter(estado=AutorizacionAcceso.Estado.ACTIVO, vigente_hasta=None).first()
+        for extra in ({}, {"estado": AutorizacionAcceso.Estado.REVOCADO, "vigente_hasta": permiso.vigente_desde-timedelta(days=1)}):
             with self.assertRaises(IntegrityError), transaction.atomic():
                 AutorizacionAcceso.objects.create(persona=permiso.persona, acceso=permiso.acceso,
-                                                  fecha_inicio=permiso.fecha_inicio, **extra)
+                                                  vigente_desde=permiso.vigente_desde, **extra)
 
 class CredencialesTests(APITestCase):
     @classmethod
@@ -710,7 +711,7 @@ class AccesoUIDTests(APITestCase):
 
         cls.autorizacion = AutorizacionAcceso.objects.create(
             persona=cls.persona_autorizada, acceso=cls.punto,
-            activa=True, fecha_inicio=timezone.localdate()
+            vigente_desde=timezone.now()
         )
 
     def enviar(self, uid="UID-ACTIVA-001", **campos):
@@ -809,15 +810,15 @@ class AccesoUIDTests(APITestCase):
         )
 
     def test_autorizacion_vencida(self):
-        self.autorizacion.fecha_inicio = self.autorizacion.fecha_fin = timezone.localdate() - timedelta(days=1)
+        self.autorizacion.vigente_desde = self.autorizacion.vigente_hasta = timezone.now() - timedelta(days=1)
         self.verificar_autorizacion_no_vigente()
 
     def test_autorizacion_futura(self):
-        self.autorizacion.fecha_inicio = timezone.localdate() + timedelta(days=1)
+        self.autorizacion.vigente_desde = timezone.now() + timedelta(days=1)
         self.verificar_autorizacion_no_vigente()
 
     def test_autorizacion_desactivada(self):
-        self.autorizacion.activa = False
+        self.autorizacion.estado = AutorizacionAcceso.Estado.REVOCADO
         self.verificar_autorizacion_no_vigente()
 
     def test_autorizacion_de_otro_punto(self):
@@ -942,15 +943,16 @@ class AccesoMovilTests(APITestCase):
         self.verificar_intento(self.enviar(), "denegado", "Persona inactiva")
 
     def test_autorizacion_vencida_futura_o_desactivada(self):
-        hoy = timezone.localdate()
+        ahora = timezone.now()
         for inicio, fin, activa in (
-            (hoy - timedelta(days=1), hoy - timedelta(days=1), True),
-            (hoy + timedelta(days=1), None, True),
-            (hoy, None, False),
+            (ahora - timedelta(days=1), ahora - timedelta(days=1), True),
+            (ahora + timedelta(days=1), None, True),
+            (ahora, None, False),
         ):
             with self.subTest(inicio=inicio, fin=fin, activa=activa), transaction.atomic():
                 AutorizacionAcceso.objects.filter(pk=self.autorizacion.pk).update(
-                    fecha_inicio=inicio, fecha_fin=fin, activa=activa,
+                    vigente_desde=inicio, vigente_hasta=fin,
+                    estado=AutorizacionAcceso.Estado.ACTIVO if activa else AutorizacionAcceso.Estado.REVOCADO,
                 )
                 self.verificar_intento(self.enviar(), "denegado", "No existe una autorización vigente")
                 transaction.set_rollback(True)

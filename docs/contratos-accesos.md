@@ -4,6 +4,8 @@ Este documento es el acuerdo técnico entre ambos integrantes para evitar duplic
 conflictos y dependencias circulares entre las aplicaciones `personas/`, `accesos/`
 y `propiedades/` / `invitaciones/`.
 
+Este documento conserva el acuerdo de origen. El [registro de integración](integracion-final.md) y las [reglas vigentes](reglas_propiedades.md) describen las rutas y reglas de la rama integrada.
+
 ## 1. Responsabilidades definitivas
 
 | Área | Nicolás | Carlos |

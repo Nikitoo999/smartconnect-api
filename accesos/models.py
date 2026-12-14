@@ -9,20 +9,30 @@ from propiedades.models import PuntoAcceso, Terreno
 
 
 class AutorizacionAcceso(models.Model):
+    class Estado(models.TextChoices):
+        ACTIVO = "activo", "Activo"
+        REVOCADO = "revocado", "Revocado"
+        SUSPENDIDO = "suspendido", "Suspendido"
+
     persona = models.ForeignKey(Persona, on_delete=models.PROTECT)
     acceso = models.ForeignKey(PuntoAcceso, on_delete=models.PROTECT)
-    activa = models.BooleanField(default=True)
-    fecha_inicio = models.DateField(default=timezone.localdate)
-    fecha_fin = models.DateField(null=True, blank=True)
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.ACTIVO)
+    vigente_desde = models.DateTimeField(default=timezone.now)
+    vigente_hasta = models.DateTimeField(null=True, blank=True)
+    requiere_asignacion = models.BooleanField(default=False)
 
     class Meta:
+        ordering = ["-vigente_desde", "id"]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(fecha_fin__isnull=True) | models.Q(fecha_fin__gte=models.F("fecha_inicio")),
-                name="autorizacion_periodo_valido",
+                condition=models.Q(vigente_hasta__isnull=True) | models.Q(vigente_hasta__gte=models.F("vigente_desde")),
+                name="autorizacion_vigencia_valida",
             ),
-            models.UniqueConstraint(fields=["persona", "acceso"], condition=models.Q(activa=True),
-                                    name="autorizacion_activa_unica"),
+            models.UniqueConstraint(
+                fields=["persona", "acceso", "requiere_asignacion"],
+                condition=models.Q(estado="activo"),
+                name="autorizacion_activa_por_requisito",
+            ),
         ]
 
     def __str__(self):
@@ -64,6 +74,13 @@ class IntentoAcceso(models.Model):
     resultado = models.CharField(max_length=9, choices=Resultado.choices)
     motivo = models.CharField(max_length=100)
     invitado = models.CharField(max_length=200, blank=True)
+    invitacion = models.ForeignKey(
+        "invitaciones.Invitacion",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="intentos_acceso",
+    )
     solicitante = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

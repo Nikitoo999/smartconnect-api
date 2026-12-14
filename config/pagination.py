@@ -10,7 +10,12 @@ class PaginaEstandar(PageNumberPagination):
 
     def paginate_queryset(self, queryset, request, view=None):
         campos = self.get_ordering(request, view)
-        return super().paginate_queryset(queryset.order_by(*campos), request, view)
+        aliases = getattr(view, "ordering_aliases", {})
+        orden = [
+            ("-" if campo.startswith("-") else "") + aliases.get(campo.removeprefix("-"), campo.removeprefix("-"))
+            for campo in campos
+        ]
+        return super().paginate_queryset(queryset.order_by(*orden), request, view)
 
     def get_ordering(self, request, view):
         valores = request.query_params.getlist(self.ordering_param)

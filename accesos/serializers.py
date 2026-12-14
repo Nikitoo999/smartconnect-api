@@ -37,6 +37,11 @@ class FiltrosHistorial(EntradaEstricta):
 
 
 class IntentoSerializer(serializers.ModelSerializer):
+    invitacion = serializers.SerializerMethodField()
+
+    def get_invitacion(self, intento):
+        return intento.invitacion_id if intento.invitado else None
+
     class Meta:
         model = IntentoAcceso
         fields = [
@@ -50,6 +55,7 @@ class IntentoSerializer(serializers.ModelSerializer):
             "motivo",
             "invitado",
             "solicitante",
+            "invitacion",
         ]
         read_only_fields = fields
 
@@ -63,6 +69,10 @@ class IDAcceso(serializers.IntegerField):
 
 class SolicitudAcceso(EntradaEstricta):
     acceso = IDAcceso(min_value=1, max_value=2**63 - 1)
+
+
+class SolicitudQR(SolicitudAcceso):
+    codigo_qr = serializers.RegexField(r"\A[A-Za-z0-9_-]+\Z", max_length=64, trim_whitespace=False)
 
 
 class SolicitudUID(SolicitudAcceso):
