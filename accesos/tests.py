@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.management import call_command, CommandError
@@ -22,9 +23,13 @@ from .models import AutorizacionAcceso, Credencial, DispositivoAcceso, IntentoAc
 from .services import puede_acceder, registrar_intento
 
 
-def sembrar(clave, clave_lector):
+def ejecutar_seed_demo(**opciones):
+    call_command("seed_demo", permitir_postgresql=connection.vendor == "postgresql", stdout=StringIO(), **opciones)
+
+
+def sembrar(clave, clave_lector, **opciones):
     with patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD=clave, SMARTCONNECT_DEMO_DEVICE_KEY=clave_lector):
-        call_command("seed_demo", stdout=StringIO())
+        ejecutar_seed_demo(**opciones)
 
 
 HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
@@ -32,6 +37,24 @@ HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 @override_settings(PASSWORD_HASHERS=HASHERS)
 class SemillaTests(TestCase):
+    def test_postgresql_requiere_permiso_explicito(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Requiere PostgreSQL.")
+        with self.assertRaisesMessage(CommandError, "--permitir-postgresql"):
+            call_command("seed_demo", stdout=StringIO())
+        self.assertFalse(get_user_model().objects.exists())
+
+    def test_sqlite_protege_originales_y_rechaza_opcion_postgresql(self):
+        if connection.vendor != "sqlite":
+            self.skipTest("Requiere SQLite.")
+        for nombre in ("db.sqlite3", "db_clase4.sqlite3"):
+            with self.subTest(nombre=nombre), patch.dict(connection.settings_dict, NAME=settings.BASE_DIR / nombre):
+                with self.assertRaisesMessage(CommandError, "SMARTCONNECT_SQLITE_PATH"):
+                    ejecutar_seed_demo()
+        with self.assertRaisesMessage(CommandError, "base configurada sea PostgreSQL"):
+            call_command("seed_demo", permitir_postgresql=True, stdout=StringIO())
+        self.assertFalse(get_user_model().objects.exists())
+
     def test_lote_repetible_y_relaciones(self):
         clave, clave_lector = token_urlsafe(), token_urlsafe()
         modelos = [Persona, Terreno, Vivienda, PuntoAcceso, AsignacionVivienda, AutorizacionAcceso,
@@ -43,8 +66,15 @@ class SemillaTests(TestCase):
         self.assertEqual(antes, [list(m.objects.order_by("pk").values()) for m in modelos])
         self.assertEqual(Terreno.objects.filter(administrador__activo=True).count(), 100)
         connection.check_constraints()
-        for usuario in get_user_model().objects.all():
+        usuarios = get_user_model().objects
+        for usuario in usuarios.exclude(username="sc4_superusuario"):
             self.assertTrue(usuario.check_password(clave))
+        cuenta_demo = usuarios.get(username="sc4_superusuario")
+        privilegios_locales = connection.vendor == "sqlite"
+        self.assertEqual(cuenta_demo.is_superuser, privilegios_locales)
+        self.assertEqual(cuenta_demo.is_staff, privilegios_locales)
+        self.assertEqual(cuenta_demo.is_active, privilegios_locales)
+        self.assertEqual(cuenta_demo.has_usable_password(), privilegios_locales)
         self.assertEqual(Persona.objects.filter(usuario__isnull=False).count(), 11)
         self.assertEqual(DispositivoAcceso.objects.filter(activo=True).count(), 2)
         self.assertTrue(all(lector.verificar_clave(clave_lector) for lector in DispositivoAcceso.objects.all()))
@@ -74,14 +104,13 @@ class SemillaTests(TestCase):
         self.assertEqual(residente.usuario.password, hash_previo)
         self.assertEqual(Persona.objects.count(), 101)
         self.assertEqual(IntentoAcceso.objects.count(), 34)
-        self.assertTrue(get_user_model().objects.get(username="sc4_superusuario").is_superuser)
         self.assertTrue(get_user_model().objects.get(username="sc4_operador").groups.filter(name="Operador").exists())
         self.assertFalse(Persona.objects.get(identificador="SC4-005").asignaciones_vivienda.exists())
 
     def test_falta_clave_lector_revierte_lote_nuevo(self):
         with patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD=token_urlsafe(), SMARTCONNECT_DEMO_DEVICE_KEY=""):
             with self.assertRaisesMessage(CommandError, "SMARTCONNECT_DEMO_DEVICE_KEY"):
-                call_command("seed_demo", stdout=StringIO())
+                ejecutar_seed_demo()
         self.assertFalse(Persona.objects.exists())
         self.assertFalse(get_user_model().objects.exists())
 
@@ -108,10 +137,20 @@ class SemillaTests(TestCase):
                        SMARTCONNECT_DEMO_DEVICE_KEY=token_urlsafe()),
             self.assertRaisesMessage(CommandError, "Fallo de la extensión"),
         ):
-            call_command("seed_demo", con_semillas_carlos=True, stdout=StringIO())
+            ejecutar_seed_demo(con_semillas_carlos=True)
         self.assertEqual(ejecutar_extension.call_count, 1)
         self.assertFalse(Persona.objects.exists())
         self.assertFalse(IntentoAcceso.objects.exists())
+
+    def test_extension_y_qr_repetibles_sin_volver_a_configurar_claves(self):
+        from invitaciones.models import Invitacion
+
+        sembrar(token_urlsafe(), token_urlsafe(), con_semillas_carlos=True)
+        with patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD="", SMARTCONNECT_DEMO_DEVICE_KEY=""):
+            ejecutar_seed_demo(con_semillas_carlos=True)
+        self.assertEqual(Persona.objects.count(), 102)
+        self.assertEqual(Invitacion.objects.count(), 1)
+        self.assertEqual(IntentoAcceso.objects.filter(medio=IntentoAcceso.Medio.QR).count(), 2)
 
 
 @override_settings(PASSWORD_HASHERS=HASHERS)
