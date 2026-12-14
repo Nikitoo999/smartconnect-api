@@ -7,6 +7,8 @@ from rest_framework.permissions import IsAuthenticated
 
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from config.pagination import PaginaEstandar
+
 from .models import Persona, RelacionPersonal
 
 from .serializers import (
@@ -22,8 +24,11 @@ from .permissions import (
 
 class PersonaViewSet(viewsets.ModelViewSet):
 
-    queryset = Persona.objects.all().order_by("id")
+    queryset = Persona.objects.all()
     serializer_class = PersonaSerializer
+    pagination_class = PaginaEstandar
+    ordering_fields = ("id", "identificador", "nombre", "apellido", "fecha_registro")
+    ordering = ("id",)
 
     authentication_classes = [JWTAuthentication]
 
@@ -53,8 +58,11 @@ class PersonaViewSet(viewsets.ModelViewSet):
 
 class RelacionPersonalViewSet(viewsets.ModelViewSet):
 
-    queryset = RelacionPersonal.objects.all().order_by("id")
+    queryset = RelacionPersonal.objects.all()
     serializer_class = RelacionPersonalSerializer
+    pagination_class = PaginaEstandar
+    ordering_fields = ("id", "tipo_relacion", "activa")
+    ordering = ("id",)
 
     authentication_classes = [JWTAuthentication]
 

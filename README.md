@@ -1,6 +1,6 @@
 # SmartConnect API
 
-API REST académica de Programación Back End (TI3041), INACAP. El segundo avance integra Personas y Propiedades en `feature/permisos-propiedades`, a partir de `origin/main` en `905c1c0`. La operación principal es asignar una persona a una vivienda con un tipo de participación y un período de vigencia.
+API REST académica de Programación Back End (TI3041), INACAP. Ofrece autorizaciones por punto, acceso UID y móvil e historial paginado. `GET /api/info/` identifica el proyecto y sus autores sin JWT. El nombre completo de Carlos se incorpora mediante `SMARTCONNECT_AUTOR_CARLOS` una vez confirmado. [Evidencias de Clase 4](docs/CLASE4_EVIDENCIAS.md) · [DER editable v4](docs/DER_SmartConnect_v4.drawio).
 
 ## Instalación reproducible en PowerShell
 
@@ -15,10 +15,10 @@ python -m pip install -r requirements.txt
 En una instalación nueva, generar el archivo local a partir de la plantilla. Este comando usa creación exclusiva y escribe la clave directamente en disco. Si ya existe un `.env`, conservarlo. Cada entorno necesita su propia clave. Una clave compartida anteriormente debe rotarse, lo que invalida los JWT emitidos con ella.
 
 ```powershell
-python -c "from pathlib import Path; from secrets import token_urlsafe; plantilla=Path('.env.example').read_text().strip(); f=open('.env','x',encoding='utf-8'); f.write(plantilla+token_urlsafe(64)+'\n'); f.close()"
+python -c "from pathlib import Path; from secrets import token_urlsafe; plantilla=Path('.env.example').read_text(encoding='utf-8'); f=open('.env','x',encoding='utf-8'); f.write(plantilla.replace('DJANGO_SECRET_KEY=', 'DJANGO_SECRET_KEY='+token_urlsafe(64), 1)); f.close()"
 ```
 
-`.env` y `db.sqlite3` están ignorados por Git. `DEBUG=True` corresponde al desarrollo local. Para comenzar con una SQLite **nueva e independiente**, ejecutar en la misma sesión:
+`.env` y las bases SQLite están ignorados por Git. La aplicación usa `DJANGO_DEBUG=false` si la variable está ausente. La plantilla local activa la depuración explícitamente. Para comenzar con una SQLite **nueva e independiente**, ejecutar en la misma sesión.
 
 ```powershell
 $env:SMARTCONNECT_SQLITE_PATH = Join-Path $env:TEMP ("smartconnect-" + [guid]::NewGuid() + ".sqlite3")
@@ -32,6 +32,118 @@ python manage.py runserver
 ```
 
 La API local escucha en `http://127.0.0.1:8000/`. Mantener la misma ruta de SQLite para retomar los datos de la demostración. Sin la variable se utiliza `db.sqlite3` del proyecto.
+
+## Demostración local en PowerShell
+
+Completar la instalación anterior y activar el entorno virtual. Desde la raíz del repositorio, en una consola disponible, crear una base nueva para la demostración. Para retomar esa misma base en otra consola, asignar a la variable la ruta que imprime el primer comando de consulta.
+
+```powershell
+$env:SMARTCONNECT_SQLITE_PATH = Join-Path $env:TEMP ("smartconnect-clase4-" + [guid]::NewGuid() + ".sqlite3")
+$env:SMARTCONNECT_SQLITE_PATH
+python manage.py migrate
+$claveDemo = Read-Host "Clave ficticia exclusiva de esta demostración" -AsSecureString
+$claveLector = Read-Host "Clave ficticia para los lectores de esta demostración" -AsSecureString
+$env:SMARTCONNECT_DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $claveDemo).Password
+$env:SMARTCONNECT_DEMO_DEVICE_KEY = [System.Net.NetworkCredential]::new('', $claveLector).Password
+python manage.py seed_demo
+Remove-Item Env:SMARTCONNECT_DEMO_PASSWORD, Env:SMARTCONNECT_DEMO_DEVICE_KEY
+python manage.py seed_demo
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test
+python manage.py runserver
+```
+
+Las cuentas y los lectores guardan hashes de las claves elegidas al cargar su lote. El segundo arranque conserva las claves y los registros existentes. Si la base ya contiene el lote de Clase 4, ejecutar el comando con ambas variables para añadir los escenarios nuevos. Para cambiar la clave de una cuenta después, usar `python manage.py changepassword sc4_residente`. El comando imprime los IDs reales de los tres puntos de prueba y de la persona residente.
+
+| Usuario local | Escenario |
+| --- | --- |
+| `sc4_residente` | Residente de A con autorización vigente en la entrada 001 y sin autorización en la lateral 003 |
+| `sc4_residente_sin` | Residente de A con autorización vencida en 001 e inactiva en 003 |
+| `sc4_trabajador` | Trabajador con permiso vigente en 001 y sin asignación de vivienda |
+| `sc4_admin_a`, `sc4_admin_b` | Administran las parcelas impares y pares, respectivamente |
+| `sc4_propietario` | Propietario administrador de Casa 001 |
+| `sc4_dueno` | Propietario de Casa 001 |
+| `sc4_arrendatario` | Arrendatario de Casa 001 |
+| `sc4_superusuario` | Gestión administrativa e historial global |
+| `sc4_operador` | Grupo Operador y consulta de su perfil activo |
+| `sc4_sin_permiso` | Persona vinculada sin autorizaciones |
+| `sc4_sin_persona` | Cuenta válida sin persona vinculada |
+
+El terreno A tiene la entrada 001 y la lateral 003. Con `sc4_residente`, el acceso móvil permite la entrada 001 y deniega la lateral 003. Para reproducirlo por RFID, enviar `SC4-UID-RES` a `POST /api/accesos/uid/` con el ID del punto y los encabezados `X-Device-ID` (`sc4_lector_entrada` o `sc4_lector_lateral`) y `X-Device-Key`. El UID `SC4-UID-BLOQ` ilustra la credencial bloqueada; `sc4_lector_inactivo` ilustra un lector inhabilitado. `SC4-UID-TRAB` permite demostrar el acceso explícito de un trabajador sin vivienda en la entrada 001. El historial de A incluye intentos legados, UID y móviles distribuidos en más de dos páginas.
+
+### Registrar un intento
+
+Obtener el JWT con `POST /api/token/` y las credenciales locales. Enviar `Authorization: Bearer {{token}}` y `Content-Type: application/json` a `POST /api/accesos/movil/`. El único campo de entrada es el identificador del punto. Ejemplo para una base donde la entrada principal tiene ID 1.
+
+```json
+{"acceso": 1}
+```
+
+La respuesta incluye el identificador del intento y el resultado. Ejemplo para un residente autorizado.
+
+```json
+{"intento_id":26,"persona":{"id":3,"nombre":"Elena Demo 003"},"acceso":{"id":1,"nombre":"Entrada SC4-001"},"resultado":"permitido","motivo":"Persona autorizada"}
+```
+
+El JWT identifica la cuenta. La API obtiene su Persona vinculada y considera un punto activo como zona cercana en la simulación. El permiso requiere una persona activa y una autorización vigente para ese punto. Ambos extremos del período son inclusivos en UTC. Un fin vacío permite vigencia indefinida. Las autorizaciones se gestionan desde Django Admin.
+
+| HTTP | Significado |
+| --- | --- |
+| 201 | Intento guardado. Leer `resultado` para conocer la decisión simulada |
+| 400 | JSON, campos o filtros inválidos |
+| 401 | JWT ausente, vencido o inválido |
+| 403 | Cuenta sin Persona vinculada para el acceso móvil o sin Persona activa para una consulta ordinaria del historial |
+| 404 | Punto inexistente, página inexistente o ruta de detalle de intento inexistente |
+| 405 | Método de escritura sobre el historial |
+
+### Consultar el historial
+
+`GET /api/intentos-acceso/` lista los intentos y `GET /api/intentos-acceso/{id}/` consulta su detalle. El administrador de terreno consulta los eventos de sus terrenos. Para quienes no administran terrenos, la API devuelve los intentos propios. El propietario administrador de vivienda conserva el alcance personal. El superusuario consulta el historial global incluso sin Persona.
+
+| Parámetro | Valores |
+| --- | --- |
+| `persona`, `acceso` | ID entero positivo |
+| `resultado` | `permitido` o `denegado` |
+| `medio` | `uid`, `movil`, `qr` o `legado` |
+| `fecha_desde`, `fecha_hasta` | Día UTC inclusivo en formato AAAA-MM-DD |
+| `page` | Página, comenzando en 1 |
+| `ordering` | Ascendente con el nombre del campo, descendente con prefijo `-` |
+
+Ejemplo combinado: `GET /api/intentos-acceso/?resultado=denegado&acceso=1&fecha_desde=2026-12-01&page=1`. Los filtros se intersectan con el alcance. Una búsqueda ajena devuelve 200 con `count: 0` y `results: []`. Cada página contiene hasta diez registros. El orden predeterminado del historial es fecha descendente, con ID descendente en empates. `next` y `previous` conservan la consulta. [Contratos de acceso y paginación](docs/contratos-accesos.md)
+
+La colección Apidog de Clase 4 conserva el contrato de esa entrega. Para probar el acceso móvil en esta rama, usar la ruta y el cuerpo documentados arriba.
+
+## Variables de entorno y preparación de producción
+
+Los valores del entorno prevalecen sobre `.env`. Mantener las claves de aplicación, base de datos y lectores fuera del repositorio y de los logs. Usar encabezados para JWT y credenciales de lectores, y configurar el proxy y el servidor para que omitan encabezados sensibles, cuerpos de autenticación y consultas que contengan secretos de los logs.
+
+| Variable | Configuración |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Obligatoria. Generar un valor privado independiente por entorno. |
+| `DJANGO_DEBUG` | `false` en producción. Valor predeterminado `false`. |
+| `DJANGO_ALLOWED_HOSTS` | Hosts separados por comas, sin esquema. Por defecto, solo direcciones locales. En producción, declarar los dominios propios. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Orígenes completos separados por comas, incluido `https://`, cuando el formulario se sirva desde otro origen de confianza. |
+| `SMARTCONNECT_DB_ENGINE` | `sqlite` en desarrollo o `postgresql` en producción. |
+| `SMARTCONNECT_SQLITE_PATH` | Ruta de la SQLite independiente. Sin ruta explícita, Django usa `db.sqlite3`. |
+| `SMARTCONNECT_DB_NAME`, `SMARTCONNECT_DB_USER`, `SMARTCONNECT_DB_PASSWORD`, `SMARTCONNECT_DB_HOST` | Obligatorios con PostgreSQL. |
+| `SMARTCONNECT_DB_PORT`, `SMARTCONNECT_DB_SSLMODE`, `SMARTCONNECT_DB_SSLROOTCERT` | Puerto `5432`, TLS con `verify-full` por defecto y ruta de la CA de PostgreSQL si corresponde. |
+| `DJANGO_HTTPS_ENABLED` | `true` en producción. Activa redirección HTTPS, HSTS y cookies de sesión y CSRF seguras. Por defecto se activa con PostgreSQL y depuración desactivada. |
+| `DJANGO_TRUST_PROXY_SSL_HEADER` | `true` solo si el proxy de confianza elimina el encabezado enviado por el cliente, establece `X-Forwarded-Proto` desde el transporte real y el backend recibe tráfico exclusivamente de ese proxy. Por defecto `false`. |
+| `DJANGO_HSTS_SECONDS` | Vigencia de HSTS, por defecto `31536000` con HTTPS activo. |
+| `SMARTCONNECT_JWT_ACCESS_MINUTES`, `SMARTCONNECT_JWT_REFRESH_DAYS` | Duración positiva del JWT de acceso y del de renovación, por defecto 60 minutos y 1 día. |
+| `SMARTCONNECT_DEMO_PASSWORD`, `SMARTCONNECT_DEMO_DEVICE_KEY` | Claves de demostración de cuentas y lectores para `seed_demo`, exclusivo de SQLite local. |
+| `SMARTCONNECT_AUTOR_CARLOS` | Nombre completo confirmado del integrante que aparece en `/api/info/`. |
+
+Con las variables de producción configuradas y las dependencias instaladas, verificar y preparar la aplicación con estos comandos. Servir los estáticos recogidos en `staticfiles/` mediante el servidor o proxy de producción.
+
+```powershell
+python manage.py check --deploy
+python manage.py migrate
+python manage.py collectstatic --noinput
+```
+
+Referencias de configuración. [Lista de despliegue de Django](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/) · [Proxy HTTPS de Django](https://docs.djangoproject.com/en/5.2/ref/settings/#secure-proxy-ssl-header) · [PostgreSQL en Django](https://docs.djangoproject.com/en/5.2/ref/databases/#postgresql-notes) · [Configuración de SimpleJWT](https://django-rest-framework-simplejwt.readthedocs.io/en/stable/settings.html)
 
 ## SQLite existente y reconciliación pendiente
 
@@ -104,4 +216,4 @@ Los `APITestCase` crean sus datos en la base de pruebas de Django. Las solicitud
 
 ## Distribución de responsabilidades y pendientes
 
-Personas aporta personas, relaciones, JWT, permisos, documentación y pruebas de seguridad. Propiedades aporta terrenos, viviendas, puntos de acceso, asignaciones y migraciones. Ambos integrantes revisan la integración y los datos de prueba. Quedan pendientes de coordinación `AsignacionTerreno`, la reconciliación del SQLite histórico y cualquier regla de propietario único o participación única. RFID, credenciales de dispositivos, visitas, historial de acceso y apertura física quedan para avances posteriores.
+Personas aporta personas, relaciones, JWT, permisos, documentación y pruebas de seguridad. Propiedades aporta terrenos, viviendas, puntos de acceso, asignaciones y migraciones. Accesos registra la decisión simulada y conserva su historial. Ambos integrantes revisan la integración y los datos de prueba. Quedan pendientes de coordinación `AsignacionTerreno`, la reconciliación del SQLite histórico y cualquier regla de propietario único o participación única. RFID, credenciales de dispositivos, visitas y apertura física quedan para avances posteriores.
