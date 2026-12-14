@@ -17,7 +17,7 @@ from .serializers import (
     SolicitudAcceso,
     SolicitudUID,
 )
-from .services import registrar_intento, puede_acceder
+from .services import evaluar_uid, registrar_intento, puede_acceder
 from .auth import AutenticacionLector
 from .permissions import (
     PermisoGestionLectores,
@@ -164,29 +164,17 @@ class AccesoUIDView(APIView):
         if request.user.acceso_id != acceso.pk:
             raise PermissionDenied("El dispositivo no corresponde al acceso solicitado.")
 
-        credencial = Credencial.objects.select_related("persona").filter(
-            uid=entrada.validated_data["uid"],
-        ).first()
-        persona = credencial.persona if credencial else None
-        resultado = IntentoAcceso.Resultado.DENEGADO
-        if not acceso.activo:
-            motivo = "Punto de acceso deshabilitado"
-        elif credencial is None:
-            motivo = "UID desconocido"
-        elif credencial.estado == Credencial.Estado.BLOQUEADA:
-            motivo = "Credencial bloqueada"
-        else:
-            decision = puede_acceder(persona, acceso)
-            motivo = decision["motivo"]
-            if decision["permitido"]:
-                resultado = IntentoAcceso.Resultado.PERMITIDO
+        persona, decision = evaluar_uid(entrada.validated_data["uid"], acceso)
+        resultado = (
+            IntentoAcceso.Resultado.PERMITIDO if decision["permitido"] else IntentoAcceso.Resultado.DENEGADO
+        )
 
         intento = registrar_intento(
             persona,
             acceso,
             medio=IntentoAcceso.Medio.UID,
             resultado=resultado,
-            motivo=motivo,
+            motivo=decision["motivo"],
         )
         return respuesta_intento(intento)
 

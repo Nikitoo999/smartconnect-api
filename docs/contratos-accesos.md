@@ -11,9 +11,9 @@ y `propiedades/` / `invitaciones/`.
 | Aplicaciones | `personas/`, `accesos/` | `propiedades/`, `invitaciones/` |
 | Modelos de acceso | `Persona`, `RelacionPersonal`, `AutorizacionAcceso`, `IntentoAcceso`, `Credencial`, `DispositivoAcceso` | `Terreno`, `Vivienda`, `PuntoAcceso`, `AsignacionVivienda`, `AsignacionTerreno`, `Invitacion` |
 | Servicios | `puede_acceder(persona, acceso)`, `registrar_intento(...)` | `canjear_invitacion(codigo_qr, acceso)` pendiente de integración |
-| Endpoints | `/api/intentos-acceso/`, `/api/intentos-acceso/{id}/`, `/api/accesos/uid/`, `/api/accesos/movil/`, `/api/credenciales/`, `/api/dispositivos/` | QR, invitaciones, asignaciones de terreno |
+| Endpoints | `/api/info/`, `/api/intentos-acceso/`, `/api/intentos-acceso/{id}/`, `/api/accesos/uid/`, `/api/accesos/movil/`, `/api/credenciales/`, `/api/dispositivos/` | QR, invitaciones, asignaciones de terreno |
 | Migraciones | `personas/`, `accesos/` | `propiedades/`, `invitaciones/` |
-| Semillas | `seed_personas`, comandos de credenciales/dispositivos | `seed_propiedades`, escenarios de trabajadores e invitaciones |
+| Semillas | `seed_demo`, incluyendo personas, credenciales, dispositivos e historial | `seed_propiedades`, escenarios de trabajadores e invitaciones |
 | AWS | Despliegue general, configuración, evidencias | — |
 
 ## 2. Modelos prohibidos (no duplicar)
@@ -168,6 +168,7 @@ def canjear_invitacion(codigo_qr, acceso) -> dict:
 | 403 | Operación de gestión no autorizada | Usuario sin permisos, Operador fuera de alcance, persona inactiva |
 | 404 | Recurso inexistente | Punto de acceso no existe, persona no existe, página inexistente |
 | 405 | Método fuera del contrato | Escrituras por CRUD sobre el historial |
+| 409 | Conflicto de integridad | Eliminación de una persona protegida por registros relacionados |
 | 415 | Tipo de contenido incompatible | Solicitud UID o móvil con un cuerpo que no es JSON |
 
 ### 7.1 Historial
@@ -240,6 +241,10 @@ La regla de cercanía simulada considera un punto registrado y activo como una z
 
 Usa el mismo formato de respuesta que UID. Un intento denegado devuelve `persona: null` en la respuesta móvil y conserva la persona vinculada en el historial sujeto a sus permisos de consulta. El intento registra una decisión simulada de ingreso.
 
+### 7.5 Información pública
+
+`GET /api/info/` devuelve HTTP `200` con `autor`, `asignatura`, `proyecto`, `descripcion` y `version`. La respuesta es un objeto JSON directo sin credenciales ni paginación. `SMARTCONNECT_AUTOR_CARLOS` permite configurar el nombre completo del segundo autor, pendiente de confirmación. Las rutas inexistentes devuelven un error JSON `404` con `DJANGO_DEBUG=false`.
+
 ## 8. Contrato de paginación
 
 **Responsable:** Nicolás (`config/pagination.py`).
@@ -267,24 +272,11 @@ Para adoptar la configuración en una vista de Carlos, importar `PaginaEstandar`
 
 ## 9. Contrato de semillas
 
-**Responsable:** Nicolás (`seed_personas`, `seed_demo` orquestador) y Carlos (`seed_propiedades`).
+Nicolás mantiene `seed_demo`. El comando carga primero el lote de Clase 4 y luego su ampliación con cuentas, relaciones, RFID e historial UID y móvil. Cada lote tiene un marcador propio. En una base con Clase 4 ya cargada se añade solo la ampliación. Si ambos marcadores están presentes, volver a ejecutar el comando conserva los datos y las claves.
 
-**Conservar:** `seed_demo` existente con su comportamiento idempotente.
+Para una primera carga o para ampliar el lote de Clase 4, usar una SQLite independiente y definir `SMARTCONNECT_DEMO_PASSWORD` y `SMARTCONNECT_DEMO_DEVICE_KEY`. El comando almacena hashes. En el terreno A, la entrada 001 y la lateral 003 permiten demostrar autorización diferenciada con una sola persona.
 
-**Orden de ejecución (`seed_demo` orquestador):**
-
-1. Personas (`seed_personas`)
-2. Propiedades (`seed_propiedades` — Carlos)
-3. Asignaciones y autorizaciones
-4. Credenciales y dispositivos
-5. Invitaciones e historial de demostración
-
-**Reglas:**
-
-- La ejecución repetida no debe duplicar registros (`get_or_create`, `update_or_create`, identificadores deterministas).
-- No borrar datos existentes.
-- Carlos aportará escenarios de trabajadores e invitaciones mediante funciones o comandos propios, sin modificar `seed_demo` de Nicolás simultáneamente.
-- Las contraseñas de prueba deben configurarse de forma segura y no publicarse como secretos operativos.
+Durante la integración, Carlos puede registrar `seed_propiedades` como comando Django e invocarlo desde `python manage.py seed_demo --con-semillas-carlos`. El orquestador lo ejecutará después de ambos lotes y en la misma transacción. Debe poder ejecutarse repetidamente, reutilizar los identificadores del lote base y conservar datos existentes. Las asignaciones de trabajadores e invitaciones se agregan cuando estén disponibles los modelos de Carlos. El trabajador actual tiene una autorización explícita y carece de asignación de vivienda.
 
 ## 10. Estrategia de migraciones
 
@@ -325,6 +317,7 @@ Para adoptar la configuración en una vista de Carlos, importar `PaginaEstandar`
 1. Aplicación y nombre del modelo `Invitacion` para añadir su FK al historial.
 2. Duración predeterminada, resultado del canje y rutas de invitaciones QR.
 3. Alcance de gestión de credenciales para trabajadores según el modelo de asignación de Carlos. La autorización explícita de acceso ya funciona para personas sin vivienda.
+4. Nombre completo de Carlos para `SMARTCONNECT_AUTOR_CARLOS`.
 
 ## 14. Resumen para Carlos
 
@@ -336,7 +329,7 @@ Este documento acuerda los contratos de integración entre nuestras aplicaciones
 - `puede_acceder(persona, acceso)` en `accesos/services.py` — retorna `{"permitido": bool, "motivo": str}`.
 - `registrar_intento(...)` ampliado en `accesos/services.py` — acepta medio, resultado, motivo, persona opcional, invitado y solicitante. La FK a invitaciones queda para la integración.
 - `config/pagination.py` — paginación compartida de 10 registros por página.
-- `seed_personas` y actualización de `seed_demo` como orquestador.
+- `seed_demo` con cuentas, RFID e historial, y la opción `--con-semillas-carlos` para la integración.
 
 **Lo que necesito de ti:**
 - Definir en qué app estará `Invitacion` y su nombre exacto del modelo.

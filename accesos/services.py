@@ -1,7 +1,7 @@
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import AutorizacionAcceso, IntentoAcceso
+from .models import AutorizacionAcceso, Credencial, IntentoAcceso
 
 
 def puede_acceder(persona, acceso):
@@ -24,6 +24,19 @@ def puede_acceder(persona, acceso):
     if vigente:
         return {"permitido": True, "motivo": "Persona autorizada"}
     return {"permitido": False, "motivo": "No existe una autorización vigente"}
+
+
+def evaluar_uid(uid, acceso):
+    """Devuelve el titular identificado y la decisión para un UID normalizado."""
+    credencial = Credencial.objects.select_related("persona").filter(uid=uid).first()
+    persona = credencial.persona if credencial else None
+    if not acceso.activo:
+        return persona, {"permitido": False, "motivo": "Punto de acceso deshabilitado"}
+    if credencial is None:
+        return persona, {"permitido": False, "motivo": "UID desconocido"}
+    if credencial.estado == Credencial.Estado.BLOQUEADA:
+        return persona, {"permitido": False, "motivo": "Credencial bloqueada"}
+    return persona, puede_acceder(persona, acceso)
 
 
 def registrar_intento(

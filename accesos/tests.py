@@ -16,14 +16,15 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import AccessToken
 
-from personas.models import Persona
+from personas.models import Persona, RelacionPersonal
 from propiedades.models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
 from .models import AutorizacionAcceso, Credencial, DispositivoAcceso, IntentoAcceso
 from .services import puede_acceder, registrar_intento
 
 
-def sembrar():
-    call_command("seed_demo", stdout=StringIO())
+def sembrar(clave, clave_lector):
+    with patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD=clave, SMARTCONNECT_DEMO_DEVICE_KEY=clave_lector):
+        call_command("seed_demo", stdout=StringIO())
 
 
 HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
@@ -32,28 +33,85 @@ HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 @override_settings(PASSWORD_HASHERS=HASHERS)
 class SemillaTests(TestCase):
     def test_lote_repetible_y_relaciones(self):
-        clave = token_urlsafe()
+        clave, clave_lector = token_urlsafe(), token_urlsafe()
         modelos = [Persona, Terreno, Vivienda, PuntoAcceso, AsignacionVivienda, AutorizacionAcceso,
-                   IntentoAcceso, get_user_model()]
-        with patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD=clave):
-            sembrar()
-            antes = [list(m.objects.order_by("pk").values()) for m in modelos]
-            sembrar()
-        self.assertEqual([len(filas) for filas in antes], [100, 100, 100, 100, 3, 4, 25, 8])
+                   IntentoAcceso, get_user_model(), RelacionPersonal, Credencial, DispositivoAcceso]
+        sembrar(clave, clave_lector)
+        antes = [list(m.objects.order_by("pk").values()) for m in modelos]
+        sembrar(token_urlsafe(), token_urlsafe())
+        self.assertEqual([len(filas) for filas in antes], [100, 100, 100, 100, 5, 4, 34, 12, 3, 3, 3])
         self.assertEqual(antes, [list(m.objects.order_by("pk").values()) for m in modelos])
         self.assertEqual(Terreno.objects.filter(administrador__activo=True).count(), 100)
         connection.check_constraints()
         for usuario in get_user_model().objects.all():
             self.assertTrue(usuario.check_password(clave))
-        self.assertEqual(Persona.objects.filter(usuario__isnull=False).count(), 7)
+        self.assertEqual(Persona.objects.filter(usuario__isnull=False).count(), 11)
+        self.assertEqual(DispositivoAcceso.objects.filter(activo=True).count(), 2)
+        self.assertTrue(all(lector.verificar_clave(clave_lector) for lector in DispositivoAcceso.objects.all()))
+        self.assertEqual(Credencial.objects.filter(estado="bloqueada").count(), 1)
+        tablero = set(IntentoAcceso.objects.values_list("medio", "resultado"))
+        self.assertEqual(tablero, {(medio, resultado) for medio in ("legado", "uid", "movil")
+                                   for resultado in ("permitido", "denegado")})
+
+    def test_amplia_lote_previo_y_preserva_datos_ajenos(self):
+        from accesos.management.commands.seed_demo import Command
+
+        existente = Persona.objects.create(
+            identificador="AJENO", nombre="Dato", apellido="Previo", fecha_nacimiento="1990-01-01",
+        )
+        clave = token_urlsafe()
+        with patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD=clave):
+            Command().cargar_base()
+        historial = list(IntentoAcceso.objects.filter(medio="legado").order_by("id").values())
+        residente = Persona.objects.get(identificador="SC4-003")
+        residente.usuario.set_password(clave)
+        residente.usuario.save()
+        hash_previo = residente.usuario.password
+        sembrar(token_urlsafe(), token_urlsafe())
+        self.assertEqual(historial, list(IntentoAcceso.objects.filter(medio="legado").order_by("id").values()))
+        self.assertEqual(Persona.objects.get(pk=existente.pk).nombre, "Dato")
+        residente.usuario.refresh_from_db()
+        self.assertEqual(residente.usuario.password, hash_previo)
+        self.assertEqual(Persona.objects.count(), 101)
+        self.assertEqual(IntentoAcceso.objects.count(), 34)
+        self.assertTrue(get_user_model().objects.get(username="sc4_superusuario").is_superuser)
+        self.assertTrue(get_user_model().objects.get(username="sc4_operador").groups.filter(name="Operador").exists())
+        self.assertFalse(Persona.objects.get(identificador="SC4-005").asignaciones_vivienda.exists())
+
+    def test_falta_clave_lector_revierte_lote_nuevo(self):
+        with patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD=token_urlsafe(), SMARTCONNECT_DEMO_DEVICE_KEY=""):
+            with self.assertRaisesMessage(CommandError, "SMARTCONNECT_DEMO_DEVICE_KEY"):
+                call_command("seed_demo", stdout=StringIO())
+        self.assertFalse(Persona.objects.exists())
+        self.assertFalse(get_user_model().objects.exists())
 
     def test_colision_revierte_lote(self):
         usuario = get_user_model().objects.create_user(username="sc4_trabajador")
-        with patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD=token_urlsafe()), self.assertRaises(CommandError):
-            sembrar()
+        with self.assertRaises(CommandError):
+            sembrar(token_urlsafe(), token_urlsafe())
         self.assertEqual(get_user_model().objects.get().pk, usuario.pk)
         self.assertFalse(Persona.objects.exists())
         self.assertFalse(usuario.groups.model.objects.exists())
+
+    def test_extension_se_invoca_despues_de_la_carga_y_comparte_transaccion(self):
+        def extension(nombre, **kwargs):
+            self.assertEqual(nombre, "seed_propiedades")
+            self.assertEqual(Persona.objects.count(), 100)
+            self.assertEqual(IntentoAcceso.objects.count(), 34)
+            raise CommandError("Fallo de la extensión de prueba.")
+
+        modulo = "accesos.management.commands.seed_demo"
+        with (
+            patch(f"{modulo}.get_commands", return_value={"seed_propiedades": "propiedades"}),
+            patch(f"{modulo}.call_command", side_effect=extension) as ejecutar_extension,
+            patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD=token_urlsafe(),
+                       SMARTCONNECT_DEMO_DEVICE_KEY=token_urlsafe()),
+            self.assertRaisesMessage(CommandError, "Fallo de la extensión"),
+        ):
+            call_command("seed_demo", con_semillas_carlos=True, stdout=StringIO())
+        self.assertEqual(ejecutar_extension.call_count, 1)
+        self.assertFalse(Persona.objects.exists())
+        self.assertFalse(IntentoAcceso.objects.exists())
 
 
 @override_settings(PASSWORD_HASHERS=HASHERS)
@@ -63,8 +121,7 @@ class AccesoTests(APITestCase):
     @classmethod
     def setUpTestData(cls):
         cls.clave = token_urlsafe()
-        with patch.dict(os.environ, SMARTCONNECT_DEMO_PASSWORD=cls.clave):
-            sembrar()
+        sembrar(cls.clave, token_urlsafe())
         cls.a, cls.b, cls.lateral = list(PuntoAcceso.objects.order_by("pk")[:3])
 
     def login(self, rol):
@@ -150,7 +207,7 @@ class AccesoTests(APITestCase):
         usuario = self.login("sin_persona")
         usuario.is_superuser = True
         usuario.save()
-        self.assertEqual(self.client.get(self.ruta).data["count"], 25)
+        self.assertEqual(self.client.get(self.ruta).data["count"], 34)
         fila = IntentoAcceso.objects.first()
         self.assertEqual(self.client.get(f"{self.ruta}{fila.pk}/").status_code, 200)
         self.assertEqual(self.client.post(self.ruta, {"acceso": self.a.pk}, format="json").status_code, 405)
@@ -158,12 +215,12 @@ class AccesoTests(APITestCase):
     def test_filtros_paginacion_y_orden(self):
         self.login("admin_a")
         hoy = timezone.localdate().isoformat()
-        filas = IntentoAcceso.objects.filter(acceso=self.a)
+        filas = IntentoAcceso.objects.filter(acceso=self.a, medio="legado")
         instante = timezone.now()
         filas.update(fecha=instante)
         mas_antiguo = filas.order_by("-pk").first()
         filas.filter(pk=mas_antiguo.pk).update(fecha=instante-timedelta(days=1))
-        filtros = {"acceso": self.a.pk}
+        filtros = {"acceso": self.a.pk, "medio": "legado"}
         pag1 = self.client.get(self.ruta, filtros).data
         pag2 = self.client.get(pag1["next"]).data
         pag3 = self.client.get(pag2["next"]).data
@@ -180,13 +237,14 @@ class AccesoTests(APITestCase):
         for r in combinada["results"]:
             self.assertEqual((r["persona"], r["resultado"], r["acceso"], r["fecha"][:10]),
                              (persona.pk, "denegado", self.a.pk, hoy))
-        self.assertEqual(self.client.get(self.ruta, {"fecha_desde": hoy}).data["count"], 23)
-        self.assertEqual(self.client.get(self.ruta, {"fecha_hasta": str(timezone.localdate()-timedelta(days=1))}
+        self.assertEqual(self.client.get(self.ruta, {"fecha_desde": hoy, "medio": "legado"}).data["count"], 23)
+        self.assertEqual(self.client.get(self.ruta, {"fecha_hasta": str(timezone.localdate()-timedelta(days=1)),
+                                                    "medio": "legado"}
                                          ).data["count"], 1)
 
     def test_orden_explicito_con_desempate_y_alcance_en_dos_paginas(self):
         self.login("admin_a")
-        filas = IntentoAcceso.objects.filter(acceso=self.a)
+        filas = IntentoAcceso.objects.filter(acceso=self.a, medio="legado")
         filas.update(fecha=timezone.now())
         for orden, campos in (
             ("fecha", ("fecha", "id")),
@@ -213,7 +271,7 @@ class AccesoTests(APITestCase):
                 self.login(rol)
                 self.assertEqual(self.client.get(detalle).status_code, codigo)
                 listado = self.client.get(self.ruta, {"medio": "uid", "ordering": "id"})
-                self.assertEqual([r["id"] for r in listado.data["results"]], [fila.pk] if codigo == 200 else [])
+                self.assertEqual(fila.pk in {r["id"] for r in listado.data["results"]}, codigo == 200)
         usuario = self.login("sin_persona")
         usuario.is_superuser = True
         usuario.save()
@@ -239,16 +297,17 @@ class AccesoTests(APITestCase):
 
     def test_admin_aplica_el_mismo_alcance(self):
         panel = admin.site._registry[IntentoAcceso]
-        for rol, total in (("admin_a", 24), ("admin_b", 1), ("residente", 8), ("sin_persona", 0)):
+        for rol, total in (("admin_a", 33), ("admin_b", 1), ("residente", 12), ("sin_persona", 0)):
             usuario = get_user_model().objects.get(username="sc4_" + rol)
             self.assertEqual(panel.get_queryset(SimpleNamespace(user=usuario)).count(), total)
 
     def test_filtros_individuales(self):
         persona = self.login("residente").persona
         self.login("admin_a")
-        for filtro, total in (({"resultado": "permitido"}, 16), ({"resultado": "denegado"}, 8),
-                              ({"persona": persona.pk}, 8), ({"acceso": self.lateral.pk}, 0),
-                              ({"medio": "legado"}, 24), ({"medio": "uid"}, 0)):
+        for filtro, total in (({"resultado": "permitido", "medio": "legado"}, 16),
+                              ({"resultado": "denegado", "medio": "legado"}, 8),
+                              ({"persona": persona.pk}, 12), ({"acceso": self.lateral.pk}, 2),
+                              ({"medio": "legado"}, 24), ({"medio": "uid"}, 5), ({"medio": "movil"}, 4)):
             self.assertEqual(self.client.get(self.ruta, filtro).data["count"], total)
 
     def test_restricciones_de_autorizacion(self):
