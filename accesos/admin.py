@@ -15,8 +15,8 @@ class AutorizacionAdmin(admin.ModelAdmin):
 
 @admin.register(IntentoAcceso)
 class IntentoAdmin(admin.ModelAdmin):
-    list_display = ("persona", "acceso", "terreno", "fecha", "resultado", "motivo")
-    list_filter = ("resultado", "fecha")
+    list_display = ("persona", "acceso", "terreno", "fecha", "medio", "resultado", "motivo")
+    list_filter = ("medio", "resultado", "fecha")
     search_fields = ("persona__identificador", "acceso__nombre", "motivo")
 
     def get_queryset(self, request):

@@ -14,10 +14,12 @@ from django.db.models import ProtectedError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from personas.models import Persona
 from propiedades.models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
-from .models import AutorizacionAcceso, IntentoAcceso
+from .models import AutorizacionAcceso, Credencial, DispositivoAcceso, IntentoAcceso
+from .services import puede_acceder, registrar_intento
 
 
 def sembrar():
@@ -72,74 +74,71 @@ class AccesoTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION="Bearer " + respuesta.data["access"])
         return get_user_model().objects.get(username="sc4_" + rol)
 
-    def intento(self, acceso, resultado):
-        res = self.client.post(self.ruta, {"acceso": acceso.pk}, format="json")
-        self.assertEqual(res.status_code, 201, res.data)
-        fila = IntentoAcceso.objects.get(pk=res.data["id"])
-        self.assertEqual((fila.resultado, fila.motivo), (resultado, res.data["motivo"]))
+    def intento(self, persona, acceso, resultado):
+        fila = registrar_intento(persona, acceso)
+        self.assertEqual(fila.resultado, resultado)
         self.assertEqual(fila.acceso, acceso)
+        self.assertEqual(fila.medio, "legado")
         return fila
 
     def test_residente_y_trabajador(self):
         for rol in ("residente", "trabajador"):
             persona = self.login(rol).persona
-            self.assertEqual(self.intento(self.a, "permitido").persona, persona)
-            self.intento(self.lateral, "denegado")
+            self.assertEqual(self.intento(persona, self.a, "permitido").persona, persona)
+            self.intento(persona, self.lateral, "denegado")
         self.assertFalse(persona.asignaciones_vivienda.exists())
 
     def test_vigencia_y_punto_deshabilitado(self):
         persona = self.login("residente_sin").persona
-        self.intento(self.a, "denegado")
-        self.intento(self.lateral, "denegado")
+        self.intento(persona, self.a, "denegado")
+        self.intento(persona, self.lateral, "denegado")
         hoy = timezone.localdate()
         permiso = AutorizacionAcceso.objects.create(persona=persona, acceso=self.b,
                                                    fecha_inicio=hoy + timedelta(days=1))
-        self.intento(self.b, "denegado")
+        self.intento(persona, self.b, "denegado")
         permiso.fecha_inicio = permiso.fecha_fin = hoy
         permiso.save()
-        self.intento(self.b, "permitido")
+        self.intento(persona, self.b, "permitido")
         self.b.activo = False
         self.b.save()
-        self.assertIn("deshabilitado", self.intento(self.b, "denegado").motivo)
+        self.assertIn("deshabilitado", self.intento(persona, self.b, "denegado").motivo)
 
-    def test_identidad_y_entradas_invalidas(self):
+    def test_identidad_e_intentos_de_escritura(self):
         antes = IntentoAcceso.objects.count()
         for cabecera in ("", "Bearer invalido"):
             self.client.credentials(HTTP_AUTHORIZATION=cabecera)
-            self.assertEqual(self.client.post(self.ruta, {}, format="json").status_code, 401)
+            self.assertEqual(self.client.get(self.ruta).status_code, 401)
         self.login("sin_persona")
-        self.assertEqual(self.client.post(self.ruta, {}, format="json").status_code, 403)
+        self.assertEqual(self.client.get(self.ruta).status_code, 403)
         persona = self.login("residente").persona
-        for campo in ("persona", "resultado", "fecha", "motivo", "id"):
-            res = self.client.post(self.ruta, {"acceso": self.a.pk, campo: "1"}, format="json")
-            self.assertEqual(res.status_code, 400)
-        for cuerpo in ({}, {"acceso": -1}, [], {"acceso": None}):
-            self.assertEqual(self.client.post(self.ruta, cuerpo, format="json").status_code, 400)
-        self.assertEqual(self.client.post(self.ruta, "{", content_type="application/json").status_code, 400)
-        self.assertEqual(self.client.post(self.ruta, {"acceso": 99999}, format="json").status_code, 404)
+        cuerpo = {"acceso": self.a.pk, "persona": persona.pk, "resultado": "permitido", "medio": "uid"}
+        self.assertEqual(self.client.post(self.ruta, cuerpo, format="json").status_code, 405)
         persona.activo = False
         persona.save()
-        self.assertEqual(self.client.post(self.ruta, {"acceso": self.a.pk}, format="json").status_code, 403)
         self.assertEqual(self.client.get(self.ruta).status_code, 403)
         self.assertEqual(IntentoAcceso.objects.count(), antes)
 
     def test_roles_y_alcance(self):
         for rol in ("residente", "trabajador", "propietario", "sin_permiso"):
             persona = self.login(rol).persona
-            fila = self.intento(self.a, "permitido" if rol in ("residente", "trabajador") else "denegado")
+            fila = self.intento(persona, self.a, "permitido" if rol in ("residente", "trabajador") else "denegado")
             datos = self.client.get(self.ruta).data
             self.assertEqual(datos["count"], IntentoAcceso.objects.filter(persona=persona).count())
             self.assertEqual({r["persona"] for r in datos["results"]}, {persona.pk})
             self.assertEqual(datos["results"][0]["id"], fila.pk)
             self.assertEqual(self.client.get(self.ruta, {"persona": persona.pk+1}).data["count"], 0)
+            self.assertEqual(self.client.get(f"{self.ruta}{fila.pk}/").status_code, 200)
 
-        self.login("admin_a")
-        self.intento(self.a, "denegado")
-        self.intento(self.b, "denegado")
+        admin_a = self.login("admin_a").persona
+        fila_a = self.intento(admin_a, self.a, "denegado")
+        fila_b = self.intento(admin_a, self.b, "denegado")
         self.assertEqual(self.client.get(self.ruta, {"acceso": self.b.pk}).data["count"], 0)
+        self.assertEqual(self.client.get(f"{self.ruta}{fila_a.pk}/").status_code, 200)
+        self.assertEqual(self.client.get(f"{self.ruta}{fila_b.pk}/").status_code, 404)
         otro = PuntoAcceso.objects.get(nombre="Entrada SC4-005")
-        self.login("residente")
-        self.intento(otro, "denegado")
+        residente = self.login("residente").persona
+        self.intento(residente, otro, "denegado")
+        self.assertEqual(self.client.get(f"{self.ruta}{fila_a.pk}/").status_code, 404)
         self.login("admin_a")
         self.assertEqual(self.client.get(self.ruta, {"acceso": otro.pk}).data["count"], 1)
         self.a.terreno = self.b.terreno
@@ -152,11 +151,9 @@ class AccesoTests(APITestCase):
         usuario.is_superuser = True
         usuario.save()
         self.assertEqual(self.client.get(self.ruta).data["count"], 25)
-        self.assertEqual(self.client.post(self.ruta, {"acceso": self.a.pk}, format="json").status_code, 403)
-        persona = Persona.objects.get(identificador="SC4-100")
-        persona.usuario = usuario
-        persona.save()
-        self.intento(self.a, "denegado")
+        fila = IntentoAcceso.objects.first()
+        self.assertEqual(self.client.get(f"{self.ruta}{fila.pk}/").status_code, 200)
+        self.assertEqual(self.client.post(self.ruta, {"acceso": self.a.pk}, format="json").status_code, 405)
 
     def test_filtros_paginacion_y_orden(self):
         self.login("admin_a")
@@ -194,9 +191,9 @@ class AccesoTests(APITestCase):
                       "fecha_desde=2026-02-02&fecha_hasta=2026-02-01"):
             self.assertEqual(self.client.get(self.ruta+"?"+query).status_code, 400, query)
         fila = IntentoAcceso.objects.first()
-        for metodo in (self.client.put, self.client.patch, self.client.delete):
+        for metodo in (self.client.post, self.client.put, self.client.patch, self.client.delete):
             self.assertEqual(metodo(self.ruta).status_code, 405)
-            self.assertEqual(metodo(f"{self.ruta}{fila.pk}/").status_code, 404)
+            self.assertEqual(metodo(f"{self.ruta}{fila.pk}/").status_code, 405)
         for obj in (fila.acceso, fila.persona, fila.terreno):
             with self.assertRaises(ProtectedError):
                 obj.delete()
@@ -214,7 +211,8 @@ class AccesoTests(APITestCase):
         persona = self.login("residente").persona
         self.login("admin_a")
         for filtro, total in (({"resultado": "permitido"}, 16), ({"resultado": "denegado"}, 8),
-                              ({"persona": persona.pk}, 8), ({"acceso": self.lateral.pk}, 0)):
+                              ({"persona": persona.pk}, 8), ({"acceso": self.lateral.pk}, 0),
+                              ({"medio": "legado"}, 24), ({"medio": "uid"}, 0)):
             self.assertEqual(self.client.get(self.ruta, filtro).data["count"], total)
 
     def test_restricciones_de_autorizacion(self):
@@ -552,13 +550,227 @@ class DispositivosTests(APITestCase):
         self.assertEqual(res.status_code, 401, res.data)
 
     def test_jwt_normal_insuficiente_para_autenticar_lector(self):
-        self.login("root_f3_dev")
-        res = self.client.post("/api/dispositivos/", {
-            "nombre": "Lector JWT", "identificador": "DEV-JWT-001",
-            "acceso": self.punto_a.pk, "clave": "clave-jwt",
-        }, format="json")
-        self.assertEqual(res.status_code, 201)
+        token = AccessToken.for_user(self.usuario_comun)
         res = self.client.post("/api/accesos/uid/", {
             "uid": "UID-XXX", "acceso": self.punto_a.pk,
-        }, format="json")
+        }, format="json", HTTP_AUTHORIZATION=f"Bearer {token}")
         self.assertEqual(res.status_code, 401, res.data)
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+
+@override_settings(PASSWORD_HASHERS=HASHERS)
+class AccesoUIDTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth import get_user_model
+        usuarios = get_user_model().objects
+        cls.root = usuarios.create_superuser("root_uid")
+        from personas.models import Persona
+        from propiedades.models import Terreno, PuntoAcceso
+        from django.utils import timezone
+
+        cls.persona_autorizada = Persona.objects.create(
+            identificador="UID-P01", nombre="Autorizada", apellido="Persona",
+            fecha_nacimiento="1990-01-01", usuario=cls.root, activo=True
+        )
+        cls.persona_sin_permiso = Persona.objects.create(
+            identificador="UID-P02", nombre="Sin", apellido="Permiso",
+            fecha_nacimiento="1990-01-01", activo=True
+        )
+        cls.persona_inactiva = Persona.objects.create(
+            identificador="UID-P03", nombre="Inactiva", apellido="Persona",
+            fecha_nacimiento="1985-01-01", activo=False
+        )
+        cls.terreno = Terreno.objects.create(
+            nombre="Terreno UID", administrador=cls.persona_autorizada
+        )
+        cls.punto = PuntoAcceso.objects.create(
+            terreno=cls.terreno, nombre="Entrada UID", tipo="porton", activo=True
+        )
+        cls.punto_inactivo = PuntoAcceso.objects.create(
+            terreno=cls.terreno, nombre="Entrada Inactiva", tipo="puerta", activo=False
+        )
+
+        from .models import Credencial, DispositivoAcceso
+        cls.dispositivo = DispositivoAcceso.objects.create(
+            nombre="Lector UID", identificador="DEV-UID-001",
+            acceso=cls.punto, activo=True
+        )
+        cls.clave = token_urlsafe()
+        cls.dispositivo.set_clave(cls.clave)
+        cls.dispositivo.save()
+
+        cls.cred_activa = Credencial.objects.create(
+            persona=cls.persona_autorizada, uid="UID-ACTIVA-001", estado="activa"
+        )
+        cls.cred_bloqueada = Credencial.objects.create(
+            persona=cls.persona_autorizada, uid="UID-BLOQUEADA-001", estado="bloqueada"
+        )
+        cls.cred_persona_inactiva = Credencial.objects.create(
+            persona=cls.persona_inactiva, uid="UID-PERSONA-INACTIVA", estado="activa"
+        )
+        cls.cred_sin_permiso = Credencial.objects.create(
+            persona=cls.persona_sin_permiso, uid="UID-SIN-PERMISO", estado="activa"
+        )
+
+        cls.autorizacion = AutorizacionAcceso.objects.create(
+            persona=cls.persona_autorizada, acceso=cls.punto,
+            activa=True, fecha_inicio=timezone.localdate()
+        )
+
+    def enviar(self, uid="UID-ACTIVA-001", **campos):
+        return self.client.post(
+            "/api/accesos/uid/", {"uid": uid, "acceso": self.punto.pk, **campos},
+            format="json", **self.headers(),
+        )
+
+    def headers(self):
+        return {"HTTP_X_DEVICE_ID": self.dispositivo.identificador, "HTTP_X_DEVICE_KEY": self.clave}
+
+    def verificar_intento(self, respuesta, resultado, motivo, persona):
+        self.assertEqual(respuesta.status_code, 201, respuesta.data)
+        self.assertEqual(set(respuesta.data), {"intento_id", "resultado", "motivo", "persona", "acceso"})
+        self.assertEqual(respuesta.data["resultado"], resultado)
+        self.assertEqual(respuesta.data["motivo"], motivo)
+        self.assertEqual(respuesta.data["acceso"], {"id": self.punto.pk, "nombre": self.punto.nombre})
+        esperado = {"id": persona.pk, "nombre": f"{persona.nombre} {persona.apellido}"} if resultado == "permitido" else None
+        self.assertEqual(respuesta.data["persona"], esperado)
+        self.assertEqual(IntentoAcceso.objects.count(), 1)
+        intento = IntentoAcceso.objects.get(pk=respuesta.data["intento_id"])
+        self.assertEqual((intento.resultado, intento.motivo, intento.medio), (resultado, motivo, "uid"))
+        self.assertEqual((intento.persona, intento.acceso, intento.terreno), (persona, self.punto, self.terreno))
+        return intento
+
+    def test_uid_normalizado_y_autorizado(self):
+        antes = timezone.now()
+        intento = self.verificar_intento(
+            self.enviar("  uid-activa-001  "), "permitido", "Persona autorizada", self.persona_autorizada,
+        )
+        self.assertLessEqual(antes, intento.fecha)
+        self.assertLessEqual(intento.fecha, timezone.now())
+
+    def test_credencial_bloqueada(self):
+        self.verificar_intento(
+            self.enviar("UID-BLOQUEADA-001"), "denegado", "Credencial bloqueada", self.persona_autorizada,
+        )
+
+    def test_asignacion_a_vivienda_sin_autorizacion(self):
+        vivienda = Vivienda.objects.create(terreno=self.terreno, tipo="casa", identificador="Casa UID")
+        AsignacionVivienda.objects.create(
+            persona=self.persona_sin_permiso, vivienda=vivienda, tipo_participacion="residente",
+        )
+        self.verificar_intento(
+            self.enviar("UID-SIN-PERMISO"), "denegado", "No existe una autorización vigente", self.persona_sin_permiso,
+        )
+
+    def test_persona_inactiva_con_autorizacion(self):
+        AutorizacionAcceso.objects.create(persona=self.persona_inactiva, acceso=self.punto)
+        self.verificar_intento(
+            self.enviar("UID-PERSONA-INACTIVA"), "denegado", "Persona inactiva", self.persona_inactiva,
+        )
+
+    def test_lector_vinculado_a_otro_acceso(self):
+        self.assertEqual(self.enviar(acceso=self.punto_inactivo.pk).status_code, 403)
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+    def test_acceso_inexistente(self):
+        self.assertEqual(self.enviar(acceso=99999).status_code, 404)
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+    def test_cuerpo_invalido(self):
+        ruta = "/api/accesos/uid/"
+        res = self.client.post(ruta, "{", content_type="application/json", **self.headers())
+        self.assertEqual(res.status_code, 400)
+        for cuerpo in (
+            {}, [], {"uid": "UID-ACTIVA-001"}, {"acceso": self.punto.pk},
+            {"uid": "", "acceso": self.punto.pk}, {"uid": 12, "acceso": self.punto.pk},
+            {"uid": "ß" * 51, "acceso": self.punto.pk},
+            {"uid": "UID-ACTIVA-001", "acceso": "1"}, {"uid": "UID-ACTIVA-001", "acceso": -1},
+        ):
+            with self.subTest(cuerpo=cuerpo):
+                res = self.client.post(ruta, cuerpo, format="json", **self.headers())
+                self.assertEqual(res.status_code, 400, res.data)
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+    def test_uid_desconocido_e_historial_sin_persona(self):
+        intento = self.verificar_intento(self.enviar("UID-NO-EXISTE"), "denegado", "UID desconocido", None)
+        ruta = f"/api/intentos-acceso/{intento.pk}/"
+        self.client.force_authenticate(self.root)
+        res = self.client.get(ruta)
+        self.assertEqual(res.status_code, 200)
+        self.assertIsNone(res.data["persona"])
+        self.assertEqual(self.client.get("/api/intentos-acceso/").data["count"], 1)
+        residente = get_user_model().objects.create_user("residente_uid")
+        self.persona_sin_permiso.usuario = residente
+        self.persona_sin_permiso.save()
+        self.client.force_authenticate(residente)
+        self.assertEqual(self.client.get(ruta).status_code, 404)
+        self.assertEqual(self.client.get("/api/intentos-acceso/").data["count"], 0)
+
+    def verificar_autorizacion_no_vigente(self):
+        self.autorizacion.save()
+        self.verificar_intento(
+            self.enviar(), "denegado", "No existe una autorización vigente", self.persona_autorizada,
+        )
+
+    def test_autorizacion_vencida(self):
+        self.autorizacion.fecha_inicio = self.autorizacion.fecha_fin = timezone.localdate() - timedelta(days=1)
+        self.verificar_autorizacion_no_vigente()
+
+    def test_autorizacion_futura(self):
+        self.autorizacion.fecha_inicio = timezone.localdate() + timedelta(days=1)
+        self.verificar_autorizacion_no_vigente()
+
+    def test_autorizacion_desactivada(self):
+        self.autorizacion.activa = False
+        self.verificar_autorizacion_no_vigente()
+
+    def test_autorizacion_de_otro_punto(self):
+        self.autorizacion.acceso = self.punto_inactivo
+        self.verificar_autorizacion_no_vigente()
+
+    def test_acceso_inactivo_se_registra_como_denegado(self):
+        self.punto.activo = False
+        self.punto.save()
+        self.verificar_intento(
+            self.enviar(), "denegado", "Punto de acceso deshabilitado", self.persona_autorizada,
+        )
+
+    def test_lector_inactivo_no_registra_intento(self):
+        self.dispositivo.activo = False
+        self.dispositivo.save()
+        self.assertEqual(self.enviar().status_code, 401)
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+    def test_suplantacion_y_manipulacion_no_registran_intento(self):
+        for campo, valor in {
+            "persona": self.persona_sin_permiso.pk, "resultado": "permitido", "medio": "movil",
+            "motivo": "Inyectado", "terreno": self.terreno.pk, "fecha": "2026-01-01",
+        }.items():
+            with self.subTest(campo=campo):
+                respuesta = self.enviar("UID-SIN-PERMISO", **{campo: valor})
+                self.assertEqual(respuesta.status_code, 400, respuesta.data)
+                self.assertIn(campo, respuesta.data)
+        self.assertFalse(IntentoAcceso.objects.exists())
+
+    def test_servicio_registra_decisiones_internas_y_comparte_transaccion(self):
+        decision = puede_acceder(self.persona_autorizada, self.punto)
+        self.assertEqual(decision, {"permitido": True, "motivo": "Persona autorizada"})
+        movil = registrar_intento(
+            self.persona_autorizada, self.punto, medio="movil", resultado="permitido", motivo=decision["motivo"],
+        )
+        with transaction.atomic():
+            qr = registrar_intento(
+                acceso=self.punto, medio="qr", resultado="denegado", motivo="Invitación desconocida",
+                invitado="Invitada Demo", solicitante=self.root,
+            )
+            qr.refresh_from_db()
+            self.assertIsNone(qr.persona)
+            self.assertEqual((qr.invitado, qr.solicitante, qr.terreno), ("Invitada Demo", self.root, self.terreno))
+            transaction.set_rollback(True)
+        self.assertEqual(list(IntentoAcceso.objects.values_list("pk", "medio")), [(movil.pk, "movil")])
+
+    def test_servicio_rechaza_decisiones_incompletas(self):
+        with self.assertRaises(ValueError):
+            registrar_intento(self.persona_autorizada, self.punto, medio="uid", resultado="permitido")
+        self.assertFalse(IntentoAcceso.objects.exists())

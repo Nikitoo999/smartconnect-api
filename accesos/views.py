@@ -1,7 +1,6 @@
-from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status, viewsets
-from rest_framework.exceptions import PermissionDenied, ValidationError, AuthenticationFailed
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import JSONParser
@@ -14,7 +13,6 @@ from .models import IntentoAcceso, Credencial, DispositivoAcceso
 from .serializers import (
     FiltrosHistorial,
     IntentoSerializer,
-    SolicitudIntento,
     CredencialSerializer,
     DispositivoAccesoSerializer,
     SolicitudUID,
@@ -34,34 +32,25 @@ class PaginaHistorial(PageNumberPagination):
     page_size = 10
 
 
-def persona_activa(user):
-    persona = obtener_persona(user)
-    if persona is None:
-        raise PermissionDenied("Se requiere una persona activa vinculada.")
-    return persona
-
-
-class HistorialView(generics.ListAPIView):
+class HistorialBase(generics.GenericAPIView):
     serializer_class = IntentoSerializer
-    pagination_class = PaginaHistorial
-    parser_classes = [JSONParser]
-
-    @transaction.atomic
-    def post(self, request):
-        persona = persona_activa(request.user)
-        entrada = SolicitudIntento(data=request.data)
-        entrada.is_valid(raise_exception=True)
-        acceso = get_object_or_404(PuntoAcceso, pk=entrada.validated_data["acceso"])
-        intento = registrar_intento(persona, acceso)
-        return Response(IntentoSerializer(intento).data, status=status.HTTP_201_CREATED)
 
     def get_queryset(self):
         usuario = self.request.user
         historial = IntentoAcceso.objects.all()
-        if not usuario.is_superuser:
-            persona = persona_activa(usuario)
-            historial = historial.visible_para(persona)
+        if usuario.is_superuser:
+            return historial
+        persona = obtener_persona(usuario)
+        if persona is None:
+            raise PermissionDenied("Se requiere una persona activa vinculada.")
+        return historial.visible_para(persona)
 
+
+class HistorialView(HistorialBase, generics.ListAPIView):
+    pagination_class = PaginaHistorial
+
+    def get_queryset(self):
+        historial = super().get_queryset()
         params = self.request.query_params
         if any(len(params.getlist(k)) != 1 for k in params):
             raise ValidationError("Cada parámetro debe aparecer una sola vez.")
@@ -73,6 +62,10 @@ class HistorialView(generics.ListAPIView):
         if "fecha_hasta" in datos:
             historial = historial.filter(fecha__date__lte=datos.pop("fecha_hasta"))
         return historial.filter(**datos).order_by("-fecha", "-id")
+
+
+class DetalleHistorialView(HistorialBase, generics.RetrieveAPIView):
+    pass
 
 
 class CredencialViewSet(viewsets.ModelViewSet):
@@ -138,121 +131,52 @@ class DispositivoAccesoViewSet(viewsets.ModelViewSet):
 
 
 class AccesoUIDView(APIView):
-    """
-    Endpoint para acceso mediante UID de credencial RFID.
-
-    Autenticación: únicamente mediante credenciales de dispositivo
-    (encabezados X-Device-ID y X-Device-Key). No se acepta JWT de usuario.
-
-    Flujo:
-        1. Autenticar dispositivo.
-        2. Validar estructura del JSON.
-        3. Comprobar existencia del acceso.
-        4. Verificar que el dispositivo corresponde al acceso.
-        5. Buscar la credencial UID.
-        6. Identificar al titular.
-        7. Comprobar estado de credencial y persona.
-        8. Consultar autorización (puede_acceder).
-        9. Determinar resultado y motivo.
-        10. Registrar el intento.
-        11. Devolver respuesta JSON.
-    """
-
     authentication_classes = [AutenticacionLector]
     permission_classes = []
+    parser_classes = [JSONParser]
 
     def post(self, request):
-        # 1. Autenticación del lector (ya realizada por la clase de autenticación)
-        dispositivo = request.user
-        if not isinstance(dispositivo, DispositivoAcceso):
-            raise AuthenticationFailed("Autenticación de lector ausente o inválida.")
-
-        # 2. Validar estructura del JSON
         entrada = SolicitudUID(data=request.data)
-        if not entrada.is_valid():
-            return Response(entrada.errors, status=status.HTTP_400_BAD_REQUEST)
+        entrada.is_valid(raise_exception=True)
+        acceso = get_object_or_404(PuntoAcceso, pk=entrada.validated_data["acceso"])
+        if request.user.acceso_id != acceso.pk:
+            raise PermissionDenied("El dispositivo no corresponde al acceso solicitado.")
 
-        uid = entrada.validated_data["uid"]
-        acceso_id = entrada.validated_data["acceso"]
-
-        # 3. Comprobar existencia del acceso
-        acceso = get_object_or_404(PuntoAcceso, pk=acceso_id)
-
-        # 4. Verificar que el dispositivo corresponde al acceso solicitado
-        if dispositivo.acceso_id != acceso.id:
-            return Response(
-                {"error": "El dispositivo no corresponde al acceso solicitado."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        # 5. Buscar la credencial UID
-        try:
-            credencial = Credencial.objects.get(uid=uid)
-        except Credencial.DoesNotExist:
-            # UID desconocido: intento denegado sin persona identificada
-            intento = registrar_intento(
-                acceso=acceso,
-                medio=IntentoAcceso.Medio.UID,
-                resultado=IntentoAcceso.Resultado.DENEGADO,
-                motivo="UID desconocido",
-                persona=None,
-            )
-            return Response(
-                IntentoSerializer(intento).data,
-                status=status.HTTP_201_CREATED,
-            )
-
-        # 6. Identificar al titular
-        persona = credencial.persona
-
-        # 7. Comprobar estado de credencial y persona
-        if credencial.estado != Credencial.Estado.ACTIVA:
-            intento = registrar_intento(
-                acceso=acceso,
-                medio=IntentoAcceso.Medio.UID,
-                resultado=IntentoAcceso.Resultado.DENEGADO,
-                motivo="Credencial bloqueada",
-                persona=persona,
-            )
-            return Response(
-                IntentoSerializer(intento).data,
-                status=status.HTTP_201_CREATED,
-            )
-
-        if not persona.activo:
-            intento = registrar_intento(
-                acceso=acceso,
-                medio=IntentoAcceso.Medio.UID,
-                resultado=IntentoAcceso.Resultado.DENEGADO,
-                motivo="Persona inactiva",
-                persona=persona,
-            )
-            return Response(
-                IntentoSerializer(intento).data,
-                status=status.HTTP_201_CREATED,
-            )
-
-        # 8. Consultar la autorización implementada por Carlos
-        decision = puede_acceder(persona, acceso)
-
-        # 9. Determinar resultado y motivo
-        if decision["permitido"]:
-            resultado = IntentoAcceso.Resultado.PERMITIDO
+        credencial = Credencial.objects.select_related("persona").filter(
+            uid=entrada.validated_data["uid"],
+        ).first()
+        persona = credencial.persona if credencial else None
+        resultado = IntentoAcceso.Resultado.DENEGADO
+        if not acceso.activo:
+            motivo = "Punto de acceso deshabilitado"
+        elif credencial is None:
+            motivo = "UID desconocido"
+        elif credencial.estado == Credencial.Estado.BLOQUEADA:
+            motivo = "Credencial bloqueada"
         else:
-            resultado = IntentoAcceso.Resultado.DENEGADO
-        motivo = decision["motivo"]
+            decision = puede_acceder(persona, acceso)
+            motivo = decision["motivo"]
+            if decision["permitido"]:
+                resultado = IntentoAcceso.Resultado.PERMITIDO
 
-        # 10. Registrar el intento
         intento = registrar_intento(
-            acceso=acceso,
+            persona,
+            acceso,
             medio=IntentoAcceso.Medio.UID,
             resultado=resultado,
             motivo=motivo,
-            persona=persona,
         )
-
-        # 11. Devolver respuesta JSON
         return Response(
-            IntentoSerializer(intento).data,
+            {
+                "intento_id": intento.pk,
+                "resultado": intento.resultado,
+                "motivo": intento.motivo,
+                "persona": (
+                    {"id": persona.pk, "nombre": f"{persona.nombre} {persona.apellido}"}
+                    if resultado == IntentoAcceso.Resultado.PERMITIDO
+                    else None
+                ),
+                "acceso": {"id": acceso.pk, "nombre": acceso.nombre},
+            },
             status=status.HTTP_201_CREATED,
         )

@@ -10,8 +10,8 @@ y `propiedades/` / `invitaciones/`.
 |------|---------|--------|
 | Aplicaciones | `personas/`, `accesos/` | `propiedades/`, `invitaciones/` |
 | Modelos de acceso | `Persona`, `RelacionPersonal`, `AutorizacionAcceso`, `IntentoAcceso`, `Credencial`, `DispositivoAcceso` | `Terreno`, `Vivienda`, `PuntoAcceso`, `AsignacionVivienda`, `AsignacionTerreno`, `Invitacion` |
-| Servicios | `puede_acceder(persona, acceso)`, `registrar_intento(...)`, `registrar_intento_uid(...)`, `registrar_intento_movil(...)` | `canjear_invitacion(codigo_qr, acceso)` |
-| Endpoints | `/api/intentos-acceso/`, `/api/accesos/uid/`, `/api/accesos/movil/`, `/api/registros-acceso/` | QR, invitaciones, asignaciones de terreno |
+| Servicios | `puede_acceder(persona, acceso)`, `registrar_intento(...)` | `canjear_invitacion(codigo_qr, acceso)` pendiente de integración |
+| Endpoints | `/api/intentos-acceso/`, `/api/intentos-acceso/{id}/`, `/api/accesos/uid/`, `/api/credenciales/`, `/api/dispositivos/` | QR, invitaciones, asignaciones de terreno |
 | Migraciones | `personas/`, `accesos/` | `propiedades/`, `invitaciones/` |
 | Semillas | `seed_personas`, comandos de credenciales/dispositivos | `seed_propiedades`, escenarios de trabajadores e invitaciones |
 | AWS | Despliegue general, configuración, evidencias | — |
@@ -29,10 +29,10 @@ y `propiedades/` / `invitaciones/`.
 
 **Uso:** Será utilizado por ambos integrantes (acceso UID, acceso móvil, canje QR de Carlos).
 
-**Firma propuesta:**
+**Firma implementada**
 
 ```python
-def puede_acceder(persona, acceso) -> dict:
+def puede_acceder(persona, acceso):
     ...
 ```
 
@@ -47,7 +47,7 @@ def puede_acceder(persona, acceso) -> dict:
 
 **Requisitos de comprobación (en orden):**
 
-1. `persona` no es `None` y `persona.activo == True`. Si no: `{"permitido": False, "motivo": "Persona inactiva o inexistente"}`.
+1. La persona existe y está activa. Las denegaciones usan el motivo `Persona inexistente` o `Persona inactiva`, según corresponda.
 2. `acceso` no es `None` y `acceso.activo == True`. Si no: `{"permitido": False, "motivo": "Punto de acceso deshabilitado"}`.
 3. Existe una `AutorizacionAcceso` activa donde:
    - `persona_id == persona.id`
@@ -55,7 +55,7 @@ def puede_acceder(persona, acceso) -> dict:
    - `activa == True`
    - `fecha_inicio <= hoy`
    - `fecha_fin is None or fecha_fin >= hoy`
-   Si existe: `{"permitido": True, "motivo": "Autorización vigente"}`.
+   Si existe: `{"permitido": True, "motivo": "Persona autorizada"}`.
    Si no: `{"permitido": False, "motivo": "No existe una autorización vigente"}`.
 
 **Reglas de negocio:**
@@ -68,19 +68,19 @@ def puede_acceder(persona, acceso) -> dict:
 
 **Responsable:** Nicolás (ubicado en `accesos/services.py`).
 
-**Firma propuesta (ampliación compatible del servicio existente):**
+**Firma implementada**
 
 ```python
 def registrar_intento(
-    acceso,
-    medio,
-    resultado,
-    motivo,
     persona=None,
-    invitacion=None,
-    invitado=None,
+    acceso=None,
+    *,
+    medio=None,
+    resultado=None,
+    motivo=None,
+    invitado="",
     solicitante=None,
-) -> IntentoAcceso:
+):
     ...
 ```
 
@@ -93,8 +93,7 @@ def registrar_intento(
 | `resultado` | `str` | Sí | `"permitido"` o `"denegado"` |
 | `motivo` | `str` | Sí | Texto del motivo (generado por el servidor) |
 | `persona` | `Persona` | No | Persona identificada (opcional, puede ser `None`) |
-| `invitacion` | `Invitacion` | No | Referencia a invitación cuando corresponda |
-| `invitado` | `str` | No | Nombre del invitado (datos del invitado, no código QR completo) |
+| `invitado` | `str` | No | Nombre del invitado de hasta 200 caracteres |
 | `solicitante` | `User` | No | Usuario que solicita el acceso (cuando corresponde) |
 
 **Reglas:**
@@ -103,13 +102,13 @@ def registrar_intento(
 - El terreno se obtiene automáticamente desde `acceso.terreno`.
 - No se aceptan JWT, secretos de dispositivos ni códigos QR completos en el historial.
 - La decisión de autorización (llamada a `puede_acceder`) se separa de la persistencia del intento.
-- No se registran eventos duplicados para la misma operación.
+- Cada llamada persiste una fila. El flujo UID llama una sola vez por solicitud válida. Dos solicitudes independientes generan dos intentos, aunque tengan los mismos datos.
 - `persona` puede ser `None` para UID desconocido o QR desconocido.
 
 **Compatibilidad:**
 
-- La firma original `registrar_intento(persona, acceso)` sigue funcionando para retrocompatibilidad con las pruebas existentes.
-- Los campos nuevos (`medio`, `invitacion`, `invitado`, `solicitante`) se agregan al modelo `IntentoAcceso` mediante migración de `accesos/`.
+- La firma original `registrar_intento(persona, acceso)` conserva el uso interno de `seed_demo`. Calcula la decisión y registra el medio `legado`.
+- Los flujos nuevos deben proporcionar medio, resultado y motivo de forma explícita. La FK a `Invitacion` y el argumento `invitacion` se incorporarán durante la integración.
 
 ## 5. Contrato QR: `canjear_invitacion(codigo_qr, acceso)`
 
@@ -129,7 +128,7 @@ def canjear_invitacion(codigo_qr, acceso) -> dict:
 3. Comprobar que la invitación no está revocada.
 4. Comprobar que el acceso corresponde a la invitación (acceso correcto).
 5. Si todo es válido: consumir la invitación (marcar como usada) dentro de una transacción.
-6. Llamar a `registrar_intento(...)` con `medio="qr"`, `resultado="permitido"`, persona identificada, referencia a invitación, dentro de la misma transacción.
+6. Llamar a `registrar_intento(...)` dentro del mismo bloque `transaction.atomic()` con `medio="qr"`, `resultado="permitido"` y la persona identificada cuando corresponda. Agregar la referencia a la invitación cuando exista la FK.
 7. Si el acceso es incorrecto: no consumir la invitación, registrar intento denegado.
 8. Si el código es desconocido: registrar intento denegado sin persona identificada.
 
@@ -164,25 +163,76 @@ def canjear_invitacion(codigo_qr, acceso) -> dict:
 |--------|-------------|-----|
 | 200 | Consulta exitosa | GET autorizado |
 | 201 | Intento válido registrado (permitido o denegado) | POST que crea intento |
-| 400 | Datos inválidos | JSON malformed, campos inválidos, filtros inválidos |
+| 400 | Datos inválidos | JSON mal formado, campos extra o inválidos, filtros inválidos |
 | 401 | Autenticación ausente o inválida | JWT ausente, vencido o inválido; autenticación de lector ausente |
 | 403 | Operación de gestión no autorizada | Usuario sin permisos, Operador fuera de alcance, persona inactiva |
 | 404 | Recurso inexistente | Punto de acceso no existe, persona no existe, página inexistente |
-| 409 | Conflicto de integridad | Eliminación protegida, duplicado de unicidad |
+| 405 | Método fuera del contrato | Escrituras por CRUD sobre el historial |
+| 415 | Tipo de contenido incompatible | Solicitud UID con un cuerpo que no es JSON |
+
+### 7.1 Historial
+
+`GET /api/intentos-acceso/` lista intentos. `GET /api/intentos-acceso/{id}/` consulta un intento. Ambas rutas usan JWT y devuelven `id`, `persona`, `acceso`, `terreno`, `fecha`, `medio`, `resultado`, `motivo`, `invitado` y `solicitante`. Las referencias se devuelven como identificadores y las opcionales pueden ser nulas. `invitado` es una cadena vacía cuando no corresponde.
+
+El superusuario consulta todo el historial. El administrador de terreno consulta intentos de sus terrenos según el terreno registrado en el evento. Las demás personas activas, incluidos residentes, trabajadores y propietarios administradores, consultan sus propios intentos. Un detalle fuera de alcance devuelve `404`. Los intentos sin persona quedan visibles para el administrador del terreno y el superusuario.
+
+El POST de Clase 4 se retiró porque un JWT podía crear eventos en el historial sin pasar por un medio de ingreso. Las pruebas de autorización y alcance ahora generan sus datos mediante el servicio interno. POST, PUT, PATCH y DELETE devuelven `405` con un JWT válido.
+
+### 7.2 Gestión de credenciales y lectores
+
+`/api/credenciales/` y `/api/dispositivos/` ofrecen listado y creación. Sus rutas con `{id}/` ofrecen detalle, edición y baja lógica. La gestión usa JWT. Un administrador de terreno gestiona los puntos de sus terrenos y las credenciales de personas con una asignación de vivienda vigente en sus terrenos. El superusuario tiene acceso a todos los recursos. El Django Admin exige además sus permisos de modelo.
+
+Al crear un lector, `clave` es obligatoria. En una edición solo se rota si se proporciona. Se almacena el hash y las respuestas omiten tanto `clave` como `clave_hash`.
+
+### 7.3 Acceso UID
+
+`POST /api/accesos/uid/` autentica al lector con `X-Device-ID` y `X-Device-Key`. El lector debe existir, estar activo y su clave debe coincidir con el hash guardado. El JWT de usuario no sustituye los encabezados del lector.
+
+El cuerpo JSON acepta exclusivamente `uid` (texto de 1 a 100 caracteres luego de normalizarlo) y `acceso` (identificador entero positivo).
+
+```json
+{"uid": "UID001", "acceso": 1}
+```
+
+| Caso | HTTP | Registro |
+|------|------|----------|
+| UID activo, persona activa y autorización vigente para ese punto | 201 | Permitido, `Persona autorizada` |
+| Credencial bloqueada | 201 | Denegado, `Credencial bloqueada` |
+| UID desconocido | 201 | Denegado, `UID desconocido`, persona nula |
+| Persona inactiva | 201 | Denegado, `Persona inactiva` |
+| Sin autorización para ese punto, o autorización futura, vencida o desactivada | 201 | Denegado, `No existe una autorización vigente` |
+| Punto inactivo y lector activo vinculado | 201 | Denegado, `Punto de acceso deshabilitado` |
+| JSON inválido, campo ausente, tipo incorrecto o campo adicional | 400 | Sin registro |
+| Encabezado ausente, lector desconocido o inactivo, o clave incorrecta | 401 | Sin registro |
+| Lector autenticado vinculado a otro punto | 403 | Sin registro |
+| Punto inexistente después de autenticar y validar el cuerpo | 404 | Sin registro |
+
+El estado del punto tiene prioridad sobre el estado de la credencial una vez validado el vínculo con el lector. `201` confirma que se creó el intento. La API simula una decisión de autorización física.
+
+```json
+{
+  "intento_id": 1,
+  "resultado": "permitido",
+  "motivo": "Persona autorizada",
+  "persona": {"id": 1, "nombre": "Persona Demo"},
+  "acceso": {"id": 1, "nombre": "Entrada principal"}
+}
+```
+
+Las respuestas UID denegadas devuelven `persona: null`. El historial conserva la persona si pudo identificarla.
 
 ## 8. Contrato de paginación
 
 **Responsable:** Nicolás (`config/pagination.py`).
 
-**Configuración propuesta:**
+**Configuración del historial**
 
 | Parámetro | Valor | Descripción |
 |-----------|-------|-------------|
 | Tamaño de página | 10 registros | Configurable por vista |
 | Parámetro de página | `page` | Comenzando en 1 |
-| Parámetro de ordenamiento | `ordering` | Campo con prefijo `-` para descendente |
-| Orden predeterminado | `fecha_hora` descendente, `id` descendente | Desempate estable |
-| Dirección permitida | Ascendente y descendente | `-fecha_hora` o `fecha_hora` |
+| Orden | `fecha` descendente, `id` descendente | Desempate estable |
+| Filtros | `persona`, `acceso`, `medio`, `resultado`, `fecha_desde`, `fecha_hasta` | Fechas inclusivas en formato AAAA-MM-DD |
 
 **Regla de aplicación:**
 
@@ -222,6 +272,8 @@ Carlos utilizará esta configuración en sus propias aplicaciones sin modificar 
 
 - Nicolás no genera migraciones de `propiedades/` ni `invitaciones/`.
 - Antes de crear FK entre `accesos` e `invitaciones`, acordar el nombre de la app y el modelo de `Invitacion`.
+- `0002_credencial_dispositivoacceso` crea los modelos RFID. `0003_intentoacceso_medio_alter_intentoacceso_persona` admite una persona nula y añadió `medio` con el valor predeterminado `uid`.
+- `0004_historial_medios` elimina ese valor predeterminado, añade `invitado` y `solicitante`, y restringe los medios a `uid`, `movil`, `qr` y `legado`. Clasifica como `legado` las filas etiquetadas previamente como `uid` cuyo origen es ambiguo. Conserva `uid` para los motivos exclusivos del flujo RFID `UID desconocido` y `Credencial bloqueada`, y preserva los valores explícitos `movil` y `qr`. Los demás campos históricos se conservan.
 
 ## 11. Reglas de seguridad
 
@@ -245,11 +297,9 @@ Carlos utilizará esta configuración en sus propias aplicaciones sin modificar 
 
 ## 13. Decisiones pendientes de aprobación de Carlos
 
-1. ¿La función `puede_acceder` retornará un booleano simple o un diccionario estructurado `{"permitido": bool, "motivo": str}`? (Propuesto: estructurado)
-2. ¿En qué aplicación residirá el modelo `Invitacion` (`invitaciones/` o `propiedades/`)?
-3. ¿Cuál será la duración configurable predeterminada de las invitaciones QR?
-4. ¿El retorno de `canjear_invitacion` será un booleano o un resultado estructurado?
-5. ¿Cuáles serán los nombres exactos de los endpoints QR para que Nicolás los documente?
+1. Aplicación y nombre del modelo `Invitacion` para añadir su FK al historial.
+2. Duración predeterminada, resultado del canje y rutas de invitaciones QR.
+3. Alcance de gestión de credenciales para trabajadores según el modelo de asignación de Carlos. La autorización explícita de acceso ya funciona para personas sin vivienda.
 
 ## 14. Resumen para Carlos
 
@@ -259,12 +309,11 @@ Este documento acuerda los contratos de integración entre nuestras aplicaciones
 
 **Lo que yo (Nicolás) entrego:**
 - `puede_acceder(persona, acceso)` en `accesos/services.py` — retorna `{"permitido": bool, "motivo": str}`.
-- `registrar_intento(...)` ampliado en `accesos/services.py` — acepta medio, resultado, motivo, persona opcional, invitación, invitado, solicitante.
+- `registrar_intento(...)` ampliado en `accesos/services.py` — acepta medio, resultado, motivo, persona opcional, invitado y solicitante. La FK a invitaciones queda para la integración.
 - `config/pagination.py` — paginación compartida de 10 registros por página.
 - `seed_personas` y actualización de `seed_demo` como orquestador.
 
 **Lo que necesito de ti:**
-- Confirmar si `puede_acceder` debe retornar booleano o diccionario estructurado.
 - Definir en qué app estará `Invitacion` y su nombre exacto del modelo.
 - Implementar `canjear_invitacion(codigo_qr, acceso)` que llame a `registrar_intento` dentro de una transacción.
 - `seed_propiedades` para el orquestador de semillas.

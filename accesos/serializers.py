@@ -15,10 +15,6 @@ class EntradaEstricta(serializers.Serializer):
         return super().to_internal_value(data)
 
 
-class SolicitudIntento(EntradaEstricta):
-    acceso = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
-
-
 class FechaFiltro(serializers.DateField):
     def to_internal_value(self, value):
         if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
@@ -29,6 +25,7 @@ class FechaFiltro(serializers.DateField):
 class FiltrosHistorial(EntradaEstricta):
     persona = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
     acceso = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
+    medio = serializers.ChoiceField(required=False, choices=IntentoAcceso.Medio.choices)
     resultado = serializers.ChoiceField(required=False, choices=IntentoAcceso.Resultado.choices)
     fecha_desde = FechaFiltro(required=False)
     fecha_hasta = FechaFiltro(required=False)
@@ -51,18 +48,28 @@ class IntentoSerializer(serializers.ModelSerializer):
             "medio",
             "resultado",
             "motivo",
+            "invitado",
+            "solicitante",
         ]
         read_only_fields = fields
 
 
-class SolicitudUID(serializers.Serializer):
-    uid = serializers.CharField(max_length=100)
+class SolicitudUID(EntradaEstricta):
+    uid = serializers.CharField()
     acceso = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
 
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            if "uid" in data and not isinstance(data["uid"], str):
+                raise serializers.ValidationError({"uid": "Usa una cadena de texto."})
+            if "acceso" in data and type(data["acceso"]) is not int:
+                raise serializers.ValidationError({"acceso": "Usa un número entero."})
+        return super().to_internal_value(data)
+
     def validate_uid(self, value):
-        limpio = value.strip().upper() if value else value
-        if not limpio:
-            raise serializers.ValidationError("El UID no puede estar vacío.")
+        limpio = Credencial.normalizar_uid(value)
+        if not limpio or len(limpio) > 100:
+            raise serializers.ValidationError("El UID debe tener entre 1 y 100 caracteres.")
         return limpio
 
 

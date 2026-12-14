@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -47,6 +48,7 @@ class IntentoAcceso(models.Model):
         UID = "uid", "UID"
         MOVIL = "movil", "Móvil"
         QR = "qr", "QR"
+        LEGADO = "legado", "Medio sin determinar"
 
     persona = models.ForeignKey(
         Persona,
@@ -58,13 +60,17 @@ class IntentoAcceso(models.Model):
     acceso = models.ForeignKey(PuntoAcceso, on_delete=models.PROTECT)
     terreno = models.ForeignKey(Terreno, on_delete=models.PROTECT, editable=False)
     fecha = models.DateTimeField(default=timezone.now, editable=False)
-    medio = models.CharField(
-        max_length=10,
-        choices=Medio.choices,
-        default=Medio.UID,
-    )
+    medio = models.CharField(max_length=10, choices=Medio.choices)
     resultado = models.CharField(max_length=9, choices=Resultado.choices)
     motivo = models.CharField(max_length=100)
+    invitado = models.CharField(max_length=200, blank=True)
+    solicitante = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="intentos_solicitados",
+    )
 
     class Meta:
         ordering = ["-fecha", "-id"]
@@ -75,6 +81,8 @@ class IntentoAcceso(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(resultado__in=["permitido", "denegado"]),
                                    name="intento_resultado_valido"),
+            models.CheckConstraint(condition=models.Q(medio__in=["uid", "movil", "qr", "legado"]),
+                                   name="intento_medio_valido"),
         ]
 
 

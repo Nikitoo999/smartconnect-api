@@ -17,8 +17,6 @@ class AutenticacionLector(BaseAuthentication):
         2. Dispositivo existente.
         3. Dispositivo activo.
         4. Clave correcta (comparación contra hash).
-        5. Punto de acceso activo.
-        6. Correspondencia entre dispositivo y acceso solicitado.
     """
 
     def authenticate(self, request):
@@ -30,17 +28,12 @@ class AutenticacionLector(BaseAuthentication):
             raise AuthenticationFailed(error)
 
         try:
-            dispositivo = DispositivoAcceso.objects.select_related("acceso").get(
-                identificador=device_id
-            )
+            dispositivo = DispositivoAcceso.objects.get(identificador=device_id)
         except DispositivoAcceso.DoesNotExist:
             raise AuthenticationFailed(error)
 
         if not dispositivo.activo or not dispositivo.verificar_clave(device_key):
             raise AuthenticationFailed(error)
-
-        if not dispositivo.acceso.activo:
-            raise AuthenticationFailed("Punto de acceso deshabilitado.")
 
         # El dispositivo está autenticado; se devuelve el dispositivo como usuario
         # autenticado para el lector (no es un usuario Django normal).
