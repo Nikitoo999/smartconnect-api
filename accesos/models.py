@@ -64,6 +64,13 @@ class IntentoAcceso(models.Model):
     resultado = models.CharField(max_length=9, choices=Resultado.choices)
     motivo = models.CharField(max_length=100)
     invitado = models.CharField(max_length=200, blank=True)
+    invitacion = models.ForeignKey(
+        "invitaciones.Invitacion",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="intentos_acceso",
+    )
     solicitante = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

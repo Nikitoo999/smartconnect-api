@@ -3,12 +3,21 @@ from secrets import token_urlsafe
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.db import IntegrityError
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from personas.models import Persona
-from .models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
+from .models import (
+    AsignacionTerreno,
+    AsignacionVivienda,
+    PermisoAcceso,
+    PuntoAcceso,
+    Terreno,
+    Vivienda,
+)
+from .services.autorizacion import persona_tiene_acceso, puede_gestionar
 
 
 Tipo = AsignacionVivienda.TipoParticipacion
@@ -69,6 +78,8 @@ class PropiedadesAPITests(APITestCase):
         self.assertEqual(respuesta.status_code, esperado, (metodo, ruta, respuesta.status_code))
         if anterior is not None:
             self.assertEqual(self.estado(), anterior)
+        if isinstance(respuesta.data, dict) and "results" in respuesta.data:
+            return respuesta.data["results"]
         return respuesta.data
 
     def datos(self, **cambios):
@@ -230,3 +241,228 @@ class PropiedadesAPITests(APITestCase):
         self.solicitar("delete", f"viviendas/{self.va.pk}/", 409)
         self.solicitar("delete", ruta, 204)
         self.solicitar("post", "asignaciones-viviendas/", 201, self.datos(tipo_participacion=Tipo.PROPIETARIO_ADMIN))
+
+    def test_asignacion_terreno_permite_trabajador_sin_vivienda(self):
+        self.como("admin_a")
+        datos = {
+            "persona": self.personas["residente"].pk,
+            "terreno": self.a.pk,
+        }
+        fila = self.solicitar("post", "asignaciones-terrenos/", 201, datos)
+        self.assertEqual(fila["terreno"], self.a.pk)
+
+        self.como("residente")
+        self.assertEqual(
+            [item["id"] for item in self.solicitar("get", "terrenos/", 200)],
+            [self.a.pk],
+        )
+        self.assertEqual(
+            [item["id"] for item in self.solicitar("get", "puntos-acceso/", 200)],
+            [self.pa.pk],
+        )
+        self.solicitar("patch", f"asignaciones-terrenos/{fila['id']}/", 403, {"activa": False})
+
+        self.como("admin_a")
+        self.solicitar("post", "asignaciones-terrenos/", 400, datos)
+        self.solicitar(
+            "patch",
+            f"asignaciones-terrenos/{fila['id']}/",
+            400,
+            {"fecha_fin": str(self.hoy - timedelta(days=1))},
+        )
+        self.solicitar("delete", f"asignaciones-terrenos/{fila['id']}/", 204)
+
+    def test_paginacion_busqueda_ordenamiento_y_duracion(self):
+        self.client.force_authenticate(self.root)
+        resultado = self.client.get(
+            "/api/terrenos/?search=admin_a&ordering=-nombre"
+        )
+        self.assertEqual(resultado.status_code, 200)
+        self.assertEqual(resultado.data["count"], 1)
+
+        self.solicitar(
+            "patch",
+            f"terrenos/{self.a.pk}/",
+            200,
+            {"duracion_invitacion_minutos": 45},
+        )
+        self.assertEqual(
+            self.solicitar("get", "terrenos/?ordering=-duracion_invitacion_minutos", 200)[0]["id"],
+            self.a.pk,
+        )
+        self.solicitar(
+            "patch",
+            f"terrenos/{self.a.pk}/",
+            400,
+            {"duracion_invitacion_minutos": 0},
+        )
+
+    def test_asignacion_terreno_restringe_por_terreno(self):
+        asignacion = AsignacionTerreno.objects.create(
+            persona=self.personas["residente"],
+            terreno=self.a,
+        )
+        self.como("admin_b")
+        self.solicitar("get", f"asignaciones-terrenos/{asignacion.pk}/", 403)
+        self.solicitar(
+            "post",
+            "asignaciones-terrenos/",
+            403,
+            {"persona": self.personas["residente"].pk, "terreno": self.a.pk},
+        )
+
+    def test_permiso_acceso_y_vigencia(self):
+        asignacion = AsignacionTerreno.objects.create(
+            persona=self.personas["baja"],
+            terreno=self.a,
+        )
+        self.como("admin_a")
+        permiso = self.solicitar(
+            "post",
+            "permisos-acceso/",
+            201,
+            {
+                "persona": self.personas["baja"].pk,
+                "punto_acceso": self.pa.pk,
+            },
+        )
+        self.assertTrue(
+            persona_tiene_acceso(self.personas["baja"], self.pa)
+        )
+
+        self.como("baja")
+        self.assertEqual(
+            [item["id"] for item in self.solicitar("get", "permisos-acceso/", 200)],
+            [permiso["id"]],
+        )
+        self.solicitar(
+            "patch",
+            f"permisos-acceso/{permiso['id']}/",
+            403,
+            {"estado": PermisoAcceso.Estado.REVOCADO},
+        )
+
+        registro = PermisoAcceso.objects.get(pk=permiso["id"])
+        registro.estado = PermisoAcceso.Estado.REVOCADO
+        registro.save(update_fields=["estado"])
+        self.assertFalse(
+            persona_tiene_acceso(self.personas["baja"], self.pa)
+        )
+        registro.estado = PermisoAcceso.Estado.ACTIVO
+        registro.vigente_desde = timezone.now() - timedelta(hours=2)
+        registro.vigente_hasta = timezone.now() - timedelta(hours=1)
+        registro.save(update_fields=["estado", "vigente_desde", "vigente_hasta"])
+        self.assertFalse(
+            persona_tiene_acceso(self.personas["baja"], self.pa)
+        )
+        registro.vigente_hasta = None
+        registro.save(update_fields=["vigente_hasta"])
+        self.pa.activo = False
+        self.pa.save(update_fields=["activo"])
+        self.assertFalse(
+            persona_tiene_acceso(self.personas["baja"], self.pa)
+        )
+        self.pa.activo = True
+        self.pa.save(update_fields=["activo"])
+        asignacion.activa = False
+        asignacion.save(update_fields=["activa"])
+        self.assertFalse(
+            persona_tiene_acceso(self.personas["baja"], self.pa)
+        )
+
+    def test_permiso_acceso_gestion_por_alcance(self):
+        permiso = PermisoAcceso.objects.create(
+            persona=self.personas["residente"],
+            punto_acceso=self.pa,
+        )
+        self.assertTrue(
+            puede_gestionar(self.personas["admin_a"].usuario, terreno=self.a)
+        )
+        self.assertTrue(
+            puede_gestionar(self.personas["dueno_a"].usuario, vivienda=self.va)
+        )
+        self.assertFalse(
+            puede_gestionar(self.personas["admin_b"].usuario, terreno=self.a)
+        )
+
+        self.como("dueno_a")
+        self.solicitar(
+            "patch",
+            f"permisos-acceso/{permiso.pk}/",
+            200,
+            {"estado": PermisoAcceso.Estado.SUSPENDIDO},
+        )
+        self.como("admin_b")
+        self.solicitar(
+            "patch",
+            f"permisos-acceso/{permiso.pk}/",
+            403,
+            {"estado": PermisoAcceso.Estado.ACTIVO},
+        )
+
+    def test_permiso_acceso_duplicado_y_vigencia_invalida(self):
+        PermisoAcceso.objects.create(
+            persona=self.personas["residente"],
+            punto_acceso=self.pa,
+        )
+        self.como("admin_a")
+        self.solicitar(
+            "post",
+            "permisos-acceso/",
+            400,
+            {
+                "persona": self.personas["residente"].pk,
+                "punto_acceso": self.pa.pk,
+            },
+        )
+        ahora = timezone.now()
+        self.solicitar(
+            "post",
+            "permisos-acceso/",
+            400,
+            {
+                "persona": self.personas["inquilino"].pk,
+                "punto_acceso": self.pa.pk,
+                "vigente_desde": ahora.isoformat(),
+                "vigente_hasta": (ahora - timedelta(minutes=1)).isoformat(),
+            },
+        )
+
+    def test_seed_propiedades_es_idempotente(self):
+        call_command("seed_propiedades", count=3, verbosity=0)
+        conteos = [
+            Terreno.objects.filter(nombre__startswith="Terreno semilla").count(),
+            Vivienda.objects.filter(
+                identificador__startswith="Vivienda "
+            ).count(),
+            PuntoAcceso.objects.filter(nombre__startswith="Acceso ").count(),
+            AsignacionVivienda.objects.filter(
+                persona__identificador__startswith="SEED-ADMIN"
+            ).count(),
+            AsignacionTerreno.objects.filter(
+                persona__identificador__startswith="SEED-WORKER"
+            ).count(),
+            PermisoAcceso.objects.filter(
+                persona__identificador__startswith="SEED-"
+            ).count(),
+        ]
+        self.assertEqual(conteos, [3, 3, 3, 3, 3, 6])
+
+        call_command("seed_propiedades", count=3, verbosity=0)
+        siguientes = [
+            Terreno.objects.filter(nombre__startswith="Terreno semilla").count(),
+            Vivienda.objects.filter(
+                identificador__startswith="Vivienda "
+            ).count(),
+            PuntoAcceso.objects.filter(nombre__startswith="Acceso ").count(),
+            AsignacionVivienda.objects.filter(
+                persona__identificador__startswith="SEED-ADMIN"
+            ).count(),
+            AsignacionTerreno.objects.filter(
+                persona__identificador__startswith="SEED-WORKER"
+            ).count(),
+            PermisoAcceso.objects.filter(
+                persona__identificador__startswith="SEED-"
+            ).count(),
+        ]
+        self.assertEqual(siguientes, conteos)

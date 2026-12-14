@@ -48,12 +48,13 @@ def registrar_intento(
     motivo=None,
     invitado="",
     solicitante=None,
+    invitacion=None,
 ):
     """Persiste una decisión interna. La firma de dos argumentos admite usos legados."""
     if acceso is None:
         raise ValueError("acceso es requerido.")
 
-    if medio is None and resultado is None and motivo is None and invitado == "" and solicitante is None:
+    if medio is None and resultado is None and motivo is None and invitado == "" and solicitante is None and invitacion is None:
         decision = puede_acceder(persona, acceso)
         medio = IntentoAcceso.Medio.LEGADO
         resultado = (
@@ -81,4 +82,5 @@ def registrar_intento(
         motivo=motivo,
         invitado=invitado,
         solicitante=solicitante,
+        invitacion=invitacion,
     )

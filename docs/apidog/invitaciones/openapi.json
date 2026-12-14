@@ -1,0 +1,179 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SmartConnect - Invitaciones QR",
+    "version": "1.0.0",
+    "description": "Creación, descarga, revocación y canje público de invitaciones QR."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8000/api"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Invitacion": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "readOnly": true},
+          "solicitante": {"type": "integer", "readOnly": true},
+          "invitado": {"type": "integer"},
+          "punto_acceso": {"type": "integer"},
+          "codigo_qr": {"type": "string", "readOnly": true},
+          "link_qr": {"type": "string", "format": "uri", "readOnly": true},
+          "emitida_en": {"type": "string", "format": "date-time", "readOnly": true},
+          "expira_en": {"type": "string", "format": "date-time", "readOnly": true},
+          "estado": {
+            "type": "string",
+            "enum": ["pendiente", "usada", "revocada", "expirada"],
+            "readOnly": true
+          },
+          "usada_en": {"type": "string", "format": "date-time", "nullable": true, "readOnly": true}
+        }
+      },
+      "CrearInvitacion": {
+        "type": "object",
+        "required": ["invitado", "punto_acceso"],
+        "properties": {
+          "invitado": {"type": "integer", "example": 4},
+          "punto_acceso": {"type": "integer", "example": 1}
+        }
+      },
+      "Canje": {
+        "type": "object",
+        "required": ["codigo", "punto_acceso"],
+        "properties": {
+          "codigo": {"type": "string", "example": "codigo-criptografico-de-ejemplo"},
+          "punto_acceso": {"type": "integer", "example": 1}
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "detail": {"type": "string"}
+        }
+      }
+    }
+  },
+  "paths": {
+    "/invitaciones/": {
+      "get": {
+        "security": [{"bearerAuth": []}],
+        "summary": "Listar invitaciones visibles",
+        "responses": {"200": {"description": "Listado paginado"}}
+      }
+    },
+    "/invitaciones/crear/": {
+      "post": {
+        "security": [{"bearerAuth": []}],
+        "summary": "Crear invitación",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/CrearInvitacion"},
+              "example": {"invitado": 4, "punto_acceso": 1}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Invitación creada",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 10,
+                  "codigo_qr": "codigo-criptografico-de-ejemplo",
+                  "link_qr": "http://127.0.0.1:8000/api/invitaciones/10/qr/",
+                  "estado": "pendiente",
+                  "expira_en": "2026-12-13T13:30:00Z"
+                }
+              }
+            }
+          },
+          "403": {"description": "Solicitante sin permiso"}
+        }
+      }
+    },
+    "/invitaciones/{id}/": {
+      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "get": {
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "Invitación",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Invitacion"}
+              }
+            }
+          },
+          "403": {"description": "Sin permiso"}
+        }
+      }
+    },
+    "/invitaciones/{id}/qr/": {
+      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "get": {
+        "security": [{"bearerAuth": []}],
+        "summary": "Descargar imagen QR",
+        "responses": {
+          "200": {
+            "description": "Imagen PNG",
+            "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "403": {"description": "Sin permiso"}
+        }
+      }
+    },
+    "/invitaciones/{id}/revocar/": {
+      "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "integer"}}],
+      "post": {
+        "security": [{"bearerAuth": []}],
+        "summary": "Revocar invitación",
+        "responses": {
+          "200": {"description": "Invitación revocada"},
+          "403": {"description": "Sin permiso"},
+          "409": {"description": "Ya usada o revocada"},
+          "410": {"description": "Vencida"}
+        }
+      }
+    },
+    "/invitaciones/canjear/": {
+      "post": {
+        "security": [],
+        "summary": "Canjear invitación públicamente",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/Canje"},
+              "example": {"codigo": "codigo-criptografico-de-ejemplo", "punto_acceso": 1}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acceso autorizado",
+            "content": {
+              "application/json": {
+                "example": {"detail": "Acceso autorizado.", "invitacion": 10, "punto_acceso": 1}
+              }
+            }
+          },
+          "400": {"description": "Puerta incorrecta"},
+          "404": {"description": "Código desconocido"},
+          "409": {"description": "Ya usada o revocada"},
+          "410": {"description": "Vencida"}
+        }
+      }
+    }
+  }
+}

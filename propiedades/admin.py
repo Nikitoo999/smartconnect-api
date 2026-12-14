@@ -1,11 +1,24 @@
 from django.contrib import admin
 
-from .models import AsignacionVivienda, PuntoAcceso, Terreno, Vivienda
+from .models import (
+    AsignacionTerreno,
+    AsignacionVivienda,
+    PermisoAcceso,
+    PuntoAcceso,
+    Terreno,
+    Vivienda,
+)
 
 
 @admin.register(Terreno)
 class TerrenoAdmin(admin.ModelAdmin):
-    list_display = ("id", "nombre", "direccion", "administrador")
+    list_display = (
+        "id",
+        "nombre",
+        "direccion",
+        "administrador",
+        "duracion_invitacion_minutos",
+    )
     list_filter = ("administrador",)
     search_fields = (
         "nombre",
@@ -47,3 +60,37 @@ class AsignacionViviendaAdmin(admin.ModelAdmin):
         "vivienda__identificador",
     )
     ordering = ("-fecha_inicio", "id")
+
+
+@admin.register(AsignacionTerreno)
+class AsignacionTerrenoAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "persona",
+        "terreno",
+        "fecha_inicio",
+        "fecha_fin",
+        "activa",
+    )
+    list_filter = ("activa", "terreno")
+    search_fields = ("persona__nombre", "persona__apellido", "terreno__nombre")
+    ordering = ("-fecha_inicio", "id")
+
+
+@admin.register(PermisoAcceso)
+class PermisoAccesoAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "persona",
+        "punto_acceso",
+        "estado",
+        "vigente_desde",
+        "vigente_hasta",
+    )
+    list_filter = ("estado", "punto_acceso__terreno")
+    search_fields = (
+        "persona__nombre",
+        "persona__apellido",
+        "punto_acceso__nombre",
+    )
+    ordering = ("-vigente_desde", "id")
