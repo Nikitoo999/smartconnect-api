@@ -1,0 +1,23 @@
+[Unit]
+Description=SmartConnect API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=smartconnect
+Group=www-data
+WorkingDirectory=/srv/smartconnect/app
+EnvironmentFile=/etc/smartconnect/production.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+RuntimeDirectory=smartconnect
+RuntimeDirectoryMode=0750
+ExecStart=/srv/smartconnect/venv/bin/gunicorn --config deploy/gunicorn.conf.py config.wsgi:application
+Restart=on-failure
+TimeoutStopSec=40
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
